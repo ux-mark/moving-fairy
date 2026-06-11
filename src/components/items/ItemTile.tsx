@@ -4,6 +4,7 @@ import { memo } from 'react'
 import Image from 'next/image'
 import { Camera, Check, RotateCcw, Sparkles, AlertCircle } from 'lucide-react'
 
+import { BiosecBadge } from '@/components/shared/BiosecBadge'
 import { proxyImageUrl } from '@/lib/storage-url'
 import { cn } from '@/lib/utils'
 import type { ItemAssessment } from '@/types'
@@ -172,6 +173,7 @@ export const ItemTile = memo(function ItemTile({ item, onClick, onRetry, onDelet
 
       <div className={styles.body}>
         <h3 className={styles.title}>{itemName}</h3>
+        <BiosecBadge flag={item.biosecurity_flag} />
         {item.item_description && (
           <p className={styles.description}>{item.item_description}</p>
         )}

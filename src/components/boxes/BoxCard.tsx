@@ -20,6 +20,7 @@ import { Button, ConfirmDialog } from "@thefairies/design-system/components";
 import { BoxStatusBadge } from "@/components/boxes/BoxStatusBadge";
 import { BoxSizeBadge } from "@/components/boxes/BoxSizeBadge";
 import { VerdictBadge } from "@/components/chat/VerdictBadge";
+import { BiosecBadge } from "@/components/shared/BiosecBadge";
 import { FlagIndicator } from "@/components/boxes/FlagIndicator";
 import { FlaggedItemCard } from "@/components/boxes/FlaggedItemCard";
 import { StickerThumbnail } from "@/components/boxes/StickerThumbnail";
@@ -992,6 +993,7 @@ function MergedItemList({
               {assessment && (
                 <VerdictBadge verdict={assessment.verdict} />
               )}
+              {assessment && <BiosecBadge flag={assessment.biosecurity_flag} />}
             </>
           );
 

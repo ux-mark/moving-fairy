@@ -97,6 +97,16 @@ export const ItemCard = memo(function ItemCard({ item, onConfirm, onRetry, onCli
   if (badge !== undefined) cardProps.badge = badge
   if (item.confidence != null) cardProps.confidence = item.confidence
   if (metadata.length > 0) cardProps.metadata = metadata
+  // Declare-or-higher biosecurity surfaces in the card's warning slot —
+  // icon + text, designed into the DS card, never colour alone.
+  if (item.biosecurity_flag && item.biosecurity_flag !== 'none') {
+    cardProps.warning =
+      item.biosecurity_flag === 'prohibited'
+        ? 'Biosecurity: prohibited — cannot be shipped'
+        : item.biosecurity_flag === 'high_risk'
+          ? 'Biosecurity: high risk — declare at customs'
+          : 'Biosecurity: declare at customs'
+  }
   if (verdictColors?.bg !== undefined) cardProps.accentColor = verdictColors.bg
   if (item.processing_status !== 'completed') cardProps.processingStatus = item.processing_status
   if (thumbnail !== undefined) cardProps.thumbnail = thumbnail
