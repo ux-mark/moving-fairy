@@ -41,10 +41,25 @@ function addInventoryPages(doc: PDFKit.PDFDocument, boxes: InventoryBox[]) {
   const maxY = PAGE_HEIGHT - MARGIN
   const textWidth = PAGE_WIDTH - MARGIN * 2
 
+  const CODE_SIZE = 36
+  const ROOM_SIZE = 24
+  // Helvetica ascent ≈ 0.718em — offset the smaller room name down so the
+  // two sit on a shared baseline.
+  const BASELINE_OFFSET = (CODE_SIZE - ROOM_SIZE) * 0.718
+
   for (const box of boxes) {
     doc.addPage()
-    doc.font('Helvetica-Bold').fontSize(28).fillColor('#000')
-    doc.text(box.label, MARGIN, MARGIN, { width: textWidth })
+    doc.font('Helvetica-Bold').fontSize(CODE_SIZE).fillColor('#000')
+    const codeWidth = doc.widthOfString(box.label)
+    const headerHeight = doc.heightOfString(box.label, { width: textWidth })
+    doc.text(box.label, MARGIN, MARGIN, { lineBreak: false })
+    // Box name to the right of the code, baseline-aligned.
+    doc.font('Helvetica').fontSize(ROOM_SIZE).fillColor('#444')
+    doc.text(box.room_name, MARGIN + codeWidth + 14, MARGIN + BASELINE_OFFSET, {
+      width: Math.max(40, textWidth - codeWidth - 14),
+      lineBreak: false,
+    })
+    doc.y = MARGIN + headerHeight
     doc.moveDown(0.6)
 
     for (const item of box.items) {
@@ -62,7 +77,9 @@ function addInventoryPages(doc: PDFKit.PDFDocument, boxes: InventoryBox[]) {
       if (doc.y + entryHeight > maxY) {
         doc.addPage()
         doc.font('Helvetica-Bold').fontSize(11).fillColor('#666')
-        doc.text(`${box.label} — continued`, MARGIN, MARGIN, { width: textWidth })
+        doc.text(`${box.label} ${box.room_name} — continued`, MARGIN, MARGIN, {
+          width: textWidth,
+        })
         doc.moveDown(0.8)
       }
 
@@ -108,17 +125,19 @@ function addLabelPages(doc: PDFKit.PDFDocument, boxes: InventoryBox[]) {
 
     const pad = 14
     const innerWidth = cellWidth - pad * 2
+    const LABEL_CODE_SIZE = 56
+    const LABEL_ROOM_SIZE = 28
 
-    doc.font('Helvetica-Bold').fontSize(44).fillColor('#000')
+    doc.font('Helvetica-Bold').fontSize(LABEL_CODE_SIZE).fillColor('#000')
     const codeHeight = doc.heightOfString(box.label, { width: innerWidth })
-    doc.font('Helvetica').fontSize(22)
+    doc.font('Helvetica').fontSize(LABEL_ROOM_SIZE)
     const roomHeight = doc.heightOfString(box.room_name, { width: innerWidth })
     const blockHeight = codeHeight + 6 + roomHeight
     const startY = y + Math.max(pad, (cellHeight - blockHeight) / 2)
 
-    doc.font('Helvetica-Bold').fontSize(44).fillColor('#000')
+    doc.font('Helvetica-Bold').fontSize(LABEL_CODE_SIZE).fillColor('#000')
     doc.text(box.label, x + pad, startY, { width: innerWidth, align: 'center' })
-    doc.font('Helvetica').fontSize(22).fillColor('#333')
+    doc.font('Helvetica').fontSize(LABEL_ROOM_SIZE).fillColor('#333')
     doc.text(box.room_name, x + pad, startY + codeHeight + 6, {
       width: innerWidth,
       align: 'center',
