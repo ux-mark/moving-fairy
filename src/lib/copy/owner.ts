@@ -169,9 +169,8 @@ export const ownerCopy = {
     shareCopied: 'Link copied.',
     shareCopyButton: 'Copy link',
     exportCsv: 'Export CSV',
-    exportPdf: 'Save as PDF',
-    printManifestTitle: 'Packing manifest',
-    printPreparedOn: (date: string) => `Prepared ${date}`,
+    exportPdf: 'Download PDF',
+    exportPdfBusy: 'Preparing PDF…',
     emptyHeading: 'No items packed for this leg yet',
     emptyDescription:
       'Items with a SHIP or CARRY verdict show up here once they\'re assigned to a box.',

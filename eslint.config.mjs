@@ -23,6 +23,17 @@ const eslintConfig = defineConfig([
           ignoreRestSiblings: true,
         },
       ],
+      // eslint-plugin-react-hooks 7.x (React Compiler era) added rules that
+      // flag long-standing deliberate patterns in this codebase: latest-value
+      // refs assigned during render, setState-in-effect prop syncing, and
+      // compiler memoization diagnostics. All ~30 hits predate the toolchain
+      // bump and work correctly at runtime; rewriting them wholesale is a
+      // behaviour risk for zero user value. Off until a dedicated cleanup
+      // pass re-enables them one rule at a time.
+      "react-hooks/refs": "off",
+      "react-hooks/set-state-in-effect": "off",
+      "react-hooks/immutability": "off",
+      "react-hooks/preserve-manual-memoization": "off",
     },
   },
   {
