@@ -25,10 +25,18 @@ export async function GET(
     const boxes: InventoryBox[] = manifest.boxes.map((boxRow) => ({
       label: boxRow.box.label,
       room_name: boxRow.box.room_name,
-      items: boxRow.items.map(({ box_item, item_assessment }) => ({
-        name: item_assessment?.item_name ?? box_item.item_name ?? '',
-        description: item_assessment?.item_description ?? null,
-      })),
+      biosecurity: boxRow.box.is_biosecurity,
+      items: boxRow.items.map(({ box_item, item_assessment }) => {
+        const flag = item_assessment?.biosecurity_flag
+        return {
+          name: item_assessment?.item_name ?? box_item.item_name ?? '',
+          description: item_assessment?.item_description ?? null,
+          biosecurity:
+            flag === 'declare' || flag === 'high_risk' || flag === 'prohibited'
+              ? flag
+              : null,
+        }
+      }),
     }))
 
     const pdf = await buildInventoryPdf({

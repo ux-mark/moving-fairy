@@ -123,3 +123,42 @@ describe('buildInventoryPdf', () => {
     expect(pageCount(emptyShipper)).toBe(2)
   })
 })
+
+describe('biosecurity declare info', () => {
+  it('marks flagged items, the box header line, and the cut-out labels', async () => {
+    const box: InventoryBox = {
+      label: 'WH03-G',
+      room_name: 'Garden',
+      items: [
+        { name: 'Plant pots', description: null, biosecurity: 'declare' },
+        { name: 'Seed packets', description: null, biosecurity: 'prohibited' },
+        { name: 'Garden gnome', description: null },
+      ],
+    }
+    const pdf = await buildInventoryPdf({ boxes: [box] }, { compress: false })
+    // NOTE: containsText is ASCII-only — the em-dash separators can't be
+    // asserted, so we match the words on either side of them.
+    expect(containsText(pdf, 'Plant pots')).toBe(true)
+    expect(containsText(pdf, 'Declare')).toBe(true)
+    expect(containsText(pdf, 'Prohibited')).toBe(true)
+    expect(containsText(pdf, 'Biosecurity: 2 items to declare')).toBe(true)
+    expect(containsText(pdf, ' declare')).toBe(true)
+  })
+
+  it('manually-marked boxes get the label strip without flagged items', async () => {
+    const box: InventoryBox = {
+      label: 'WH04-S',
+      room_name: 'Shed',
+      items: [{ name: 'Tools', description: null }],
+      biosecurity: true,
+    }
+    const pdf = await buildInventoryPdf({ boxes: [box] }, { compress: false })
+    expect(containsText(pdf, 'declare at the border')).toBe(true)
+    expect(containsText(pdf, 'Biosecurity')).toBe(true)
+    const clean = await buildInventoryPdf(
+      { boxes: [{ label: 'WH05-C', room_name: 'Closet', items: [{ name: 'Shoes' }] }] },
+      { compress: false },
+    )
+    expect(containsText(clean, 'Biosecurity')).toBe(false)
+  })
+})

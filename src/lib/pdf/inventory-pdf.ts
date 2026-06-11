@@ -3,12 +3,33 @@ import PDFDocument from 'pdfkit'
 export type InventoryItem = {
   name: string
   description?: string | null
+  /** Declare-or-higher biosecurity level; omit/null when none. */
+  biosecurity?: 'declare' | 'high_risk' | 'prohibited' | null
 }
 
 export type InventoryBox = {
   label: string
   room_name: string
   items: InventoryItem[]
+  /** Manual box-level biosecurity override (box.is_biosecurity). */
+  biosecurity?: boolean
+}
+
+const BIOSEC_ITEM_LABELS: Record<NonNullable<InventoryItem['biosecurity']>, string> = {
+  declare: 'Declare',
+  high_risk: 'High risk',
+  prohibited: 'Prohibited',
+}
+const BIOSEC_AMBER = '#92400e'
+const BIOSEC_RED = '#b91c1c'
+
+function biosecColour(level: NonNullable<InventoryItem['biosecurity']>): string {
+  return level === 'prohibited' ? BIOSEC_RED : BIOSEC_AMBER
+}
+
+/** A box needs border attention if any item is flagged or it's manually marked. */
+function boxBiosecCount(box: InventoryBox): number {
+  return box.items.filter((i) => i.biosecurity).length
 }
 
 export type InventoryShipper = {
@@ -37,9 +58,14 @@ const FOOTER_NAME_SIZE = 9
 const FOOTER_ADDR_SIZE = 8.5
 
 /** Normalised shipper content; null when nothing was provided. */
-function shipperContent(
-  shipper: InventoryShipper | undefined,
-): { name: string | null; lines: string[] } | null {
+function shipperContent(shipper: InventoryShipper | undefined): {
+  name: string | null
+  from: string | null
+  to: string | null
+  ref: string | null
+  /** Prefixed one-per-field lines for the label-page footer + compact rows. */
+  lines: string[]
+} | null {
   const name = shipper?.name?.trim() || null
   const from = shipper?.fromAddress?.trim() ? collapseAddress(shipper.fromAddress!) : null
   const to = shipper?.toAddress?.trim() ? collapseAddress(shipper.toAddress!) : null
@@ -50,7 +76,7 @@ function shipperContent(
     to && `To: ${to}`,
     ref && `Reference: ${ref}`,
   ].filter((l): l is string => Boolean(l))
-  return { name, lines }
+  return { name, from, to, ref, lines }
 }
 
 // Cut-out label grid: 2 columns × 4 rows = 8 labels per page. Each box gets
@@ -68,6 +94,93 @@ function sortedByLabel(boxes: InventoryBox[]): InventoryBox[] {
   return [...boxes].sort((a, b) =>
     a.label.localeCompare(b.label, undefined, { numeric: true }),
   )
+}
+
+// Shipper card typography — generous sizes; this block must read instantly.
+const CARD_NAME_SIZE = 14
+const CARD_HEADING_SIZE = 11
+const CARD_BODY_SIZE = 12
+const CARD_HEAD_LINE = 17 // heading line height incl. gap to the value below
+const CARD_PAD = 14
+const CARD_COL_GAP = 28
+const CARD_ACCENT = '#16a34a' // --color-primary
+const CARD_BG = '#f3f8f4'
+const CARD_HEADING_FG = '#166534'
+const CARD_BODY_FG = '#1f2937'
+
+/**
+ * The consignment card: name on top, bold "From" | "To" headings side by
+ * side with their addresses beneath, "Reference" underneath spanning the
+ * width. Sets doc.y to the bottom of the card.
+ */
+function renderShipperCard(
+  doc: PDFKit.PDFDocument,
+  shipper: NonNullable<ReturnType<typeof shipperContent>>,
+  x: number,
+  top: number,
+  width: number,
+) {
+  const innerW = width - CARD_PAD * 2
+  const hasBothCols = Boolean(shipper.from && shipper.to)
+  const colW = hasBothCols ? (innerW - CARD_COL_GAP) / 2 : innerW
+  const toColX = x + CARD_PAD + (hasBothCols ? colW + CARD_COL_GAP : 0)
+
+  // Measure first so the background panel is drawn at full size up front.
+  let h = CARD_PAD
+  if (shipper.name) {
+    doc.font('Helvetica-Bold').fontSize(CARD_NAME_SIZE)
+    h += doc.heightOfString(shipper.name, { width: innerW }) + 8
+  }
+  if (shipper.from || shipper.to) {
+    doc.font('Helvetica').fontSize(CARD_BODY_SIZE)
+    const fromH = shipper.from ? doc.heightOfString(shipper.from, { width: colW }) : 0
+    const toH = shipper.to ? doc.heightOfString(shipper.to, { width: colW }) : 0
+    h += CARD_HEAD_LINE + Math.max(fromH, toH) + (shipper.ref ? 10 : 0)
+  }
+  if (shipper.ref) {
+    doc.font('Helvetica').fontSize(CARD_BODY_SIZE)
+    h += CARD_HEAD_LINE + doc.heightOfString(shipper.ref, { width: innerW })
+  }
+  h += CARD_PAD
+
+  // Panel background + brand accent bar down the left edge.
+  doc.save()
+  doc.roundedRect(x, top, width, h, 8).fill(CARD_BG)
+  doc.roundedRect(x, top, 4, h, 2).fill(CARD_ACCENT)
+  doc.restore()
+
+  let y = top + CARD_PAD
+  if (shipper.name) {
+    doc.font('Helvetica-Bold').fontSize(CARD_NAME_SIZE).fillColor('#111')
+    doc.text(shipper.name, x + CARD_PAD, y, { width: innerW })
+    y = doc.y + 8
+  }
+  if (shipper.from || shipper.to) {
+    doc.font('Helvetica-Bold').fontSize(CARD_HEADING_SIZE).fillColor(CARD_HEADING_FG)
+    if (shipper.from) doc.text('From', x + CARD_PAD, y, { width: colW, lineBreak: false })
+    if (shipper.to) doc.text('To', toColX, y, { width: colW, lineBreak: false })
+    const bodyY = y + CARD_HEAD_LINE
+    doc.font('Helvetica').fontSize(CARD_BODY_SIZE).fillColor(CARD_BODY_FG)
+    let bottom = bodyY
+    if (shipper.from) {
+      doc.text(shipper.from, x + CARD_PAD, bodyY, { width: colW })
+      bottom = Math.max(bottom, doc.y)
+    }
+    if (shipper.to) {
+      doc.text(shipper.to, toColX, bodyY, { width: colW })
+      bottom = Math.max(bottom, doc.y)
+    }
+    y = bottom + (shipper.ref ? 10 : 0)
+  }
+  if (shipper.ref) {
+    doc.font('Helvetica-Bold').fontSize(CARD_HEADING_SIZE).fillColor(CARD_HEADING_FG)
+    doc.text('Reference', x + CARD_PAD, y, { width: innerW })
+    doc.font('Helvetica').fontSize(CARD_BODY_SIZE).fillColor(CARD_BODY_FG)
+    doc.text(shipper.ref, x + CARD_PAD, y + CARD_HEAD_LINE, { width: innerW })
+  }
+
+  doc.fillColor('#000')
+  doc.y = top + h
 }
 
 function addInventoryPages(
@@ -103,26 +216,41 @@ function addInventoryPages(
     })
     doc.y = MARGIN + headerHeight
 
-    // Shipper block — critical information, directly under the header.
-    // Wrapped, never truncated.
-    if (shipper) {
-      doc.moveDown(0.4)
-      if (shipper.name) {
-        doc.font('Helvetica-Bold').fontSize(11).fillColor('#000')
-        doc.text(shipper.name, MARGIN, doc.y, { width: textWidth })
-      }
-      doc.font('Helvetica').fontSize(9.5).fillColor('#444')
-      for (const line of shipper.lines) {
-        doc.text(line, MARGIN, doc.y + 1, { width: textWidth })
-      }
+    // Box-level biosecurity line — customs officers scan for this first.
+    const biosecCount = boxBiosecCount(box)
+    if (biosecCount > 0 || box.biosecurity) {
+      doc.moveDown(0.3)
+      doc.font('Helvetica-Bold').fontSize(11).fillColor(BIOSEC_AMBER)
+      doc.text(
+        biosecCount > 0
+          ? `Biosecurity: ${biosecCount} item${biosecCount === 1 ? '' : 's'} to declare`
+          : 'Biosecurity box — declare at the border',
+        MARGIN,
+        doc.y,
+        { width: textWidth },
+      )
+      doc.fillColor('#000')
     }
-    doc.moveDown(0.6)
+
+    // Shipper card — critical consignment information directly under the
+    // header. Soft panel + brand accent for scannability; From | To side by
+    // side, reference beneath, everything wrapped, never truncated.
+    if (shipper) {
+      doc.moveDown(0.5)
+      renderShipperCard(doc, shipper, MARGIN, doc.y, textWidth)
+    }
+    doc.moveDown(0.8)
 
     for (const item of box.items) {
       const desc = item.description?.trim() || null
+      const biosecSuffix = item.biosecurity
+        ? ` — ${BIOSEC_ITEM_LABELS[item.biosecurity]}`
+        : ''
 
       doc.font('Helvetica').fontSize(12)
-      const nameHeight = doc.heightOfString(item.name, { width: textWidth })
+      const nameHeight = doc.heightOfString(item.name + biosecSuffix, {
+        width: textWidth,
+      })
       let descHeight = 0
       if (desc) {
         doc.fontSize(9.5)
@@ -144,9 +272,18 @@ function addInventoryPages(
       }
 
       doc.font('Helvetica').fontSize(12).fillColor('#000')
-      doc.text(item.name, MARGIN, doc.y, { width: textWidth })
+      if (item.biosecurity) {
+        doc.text(item.name, MARGIN, doc.y, { width: textWidth, continued: true })
+        doc
+          .font('Helvetica-Bold')
+          .fillColor(biosecColour(item.biosecurity))
+          .text(` — ${BIOSEC_ITEM_LABELS[item.biosecurity]}`)
+        doc.fillColor('#000')
+      } else {
+        doc.text(item.name, MARGIN, doc.y, { width: textWidth })
+      }
       if (desc) {
-        doc.fontSize(9.5).fillColor('#555')
+        doc.font('Helvetica').fontSize(9.5).fillColor('#555')
         doc.text(desc, MARGIN + 12, doc.y + 2, { width: textWidth - 12 })
       }
       doc.y += 8
@@ -188,12 +325,19 @@ function addLabelPages(doc: PDFKit.PDFDocument, boxes: InventoryBox[]) {
     const innerWidth = cellWidth - pad * 2
     const LABEL_CODE_SIZE = 56
     const LABEL_ROOM_SIZE = 28
+    const LABEL_BIOSEC_SIZE = 15
+    const isBiosec = boxBiosecCount(box) > 0 || Boolean(box.biosecurity)
 
     doc.font('Helvetica-Bold').fontSize(LABEL_CODE_SIZE).fillColor('#000')
     const codeHeight = doc.heightOfString(box.label, { width: innerWidth })
     doc.font('Helvetica').fontSize(LABEL_ROOM_SIZE)
     const roomHeight = doc.heightOfString(box.room_name, { width: innerWidth })
-    const blockHeight = codeHeight + 6 + roomHeight
+    let biosecHeight = 0
+    if (isBiosec) {
+      doc.font('Helvetica-Bold').fontSize(LABEL_BIOSEC_SIZE)
+      biosecHeight = doc.heightOfString('Biosecurity — declare', { width: innerWidth }) + 6
+    }
+    const blockHeight = codeHeight + 6 + roomHeight + biosecHeight
     const startY = y + Math.max(pad, (cellHeight - blockHeight) / 2)
 
     doc.font('Helvetica-Bold').fontSize(LABEL_CODE_SIZE).fillColor('#000')
@@ -203,6 +347,14 @@ function addLabelPages(doc: PDFKit.PDFDocument, boxes: InventoryBox[]) {
       width: innerWidth,
       align: 'center',
     })
+    if (isBiosec) {
+      doc.font('Helvetica-Bold').fontSize(LABEL_BIOSEC_SIZE).fillColor(BIOSEC_AMBER)
+      doc.text('Biosecurity — declare', x + pad, startY + codeHeight + 6 + roomHeight + 6, {
+        width: innerWidth,
+        align: 'center',
+      })
+      doc.fillColor('#000')
+    }
   })
 }
 
