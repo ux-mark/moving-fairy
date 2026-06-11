@@ -937,8 +937,7 @@ export async function setRoomCode(
 
   const family = roomFamily(roomName)
 
-  // Fetch the user's standard boxes once: drives both the collision check and
-  // the family fan-out below.
+  // Fetch the user's standard boxes once for the family fan-out below.
   const { data: others, error: othersErr } = await supabase
     .from('box')
     .select('id, box_type, room_name, room_code, box_number')
@@ -946,16 +945,12 @@ export async function setRoomCode(
     .eq('box_type', BoxType.STANDARD)
   if (othersErr) throw new Error(othersErr.message)
 
-  // Collision check: reject if a DIFFERENT family (same user) already uses this
-  // code, case-insensitively (codes are short identifiers — treat AB and ab as
-  // one).
-  for (const b of others ?? []) {
-    if (roomFamily(b.room_name as string) === family) continue
-    const existing = (b.room_code as string | null) ?? roomCode(b.room_name as string)
-    if (existing.toLowerCase() === code.toLowerCase()) {
-      throw new Error(`Code "${code}" is already used by ${b.room_name}`)
-    }
-  }
+  // Sharing a code across room families is allowed by design (user decision
+  // 2026-06-11): the owner may group several rooms under one code (WH01-R,
+  // WH05-R, …). Labels stay unique regardless — box_number is unique per
+  // user (uq_box_number), so the number always disambiguates. uniqueRoomCode
+  // still picks non-colliding defaults for NEW rooms; only explicit
+  // assignment shares.
 
   // Every standard box in this family, relabelled from its own number.
   const roomBoxes = (others ?? []).filter(
