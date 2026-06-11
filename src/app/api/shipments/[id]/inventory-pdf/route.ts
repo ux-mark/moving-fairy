@@ -31,7 +31,14 @@ export async function GET(
       })),
     }))
 
-    const pdf = await buildInventoryPdf({ boxes })
+    const pdf = await buildInventoryPdf({
+      boxes,
+      shipper: {
+        name: profile.full_name,
+        fromAddress: profile.from_address,
+        toAddress: profile.to_address,
+      },
+    })
     const filename = `inventory-${manifest.shipment.label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.pdf`
 
     return new Response(new Uint8Array(pdf), {

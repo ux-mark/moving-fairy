@@ -108,6 +108,27 @@ export async function PATCH(request: Request) {
     }
   }
 
+  // Shipping details — printed in the inventory PDF footer
+  const SHIPPING_FIELDS = [
+    { key: 'full_name', max: 120 },
+    { key: 'from_address', max: 500 },
+    { key: 'to_address', max: 500 },
+  ] as const
+  for (const { key, max } of SHIPPING_FIELDS) {
+    const value = body[key]
+    if (value === undefined) continue
+    if (value === null) {
+      changes[key] = null
+    } else if (typeof value !== 'string') {
+      return Response.json({ ok: false, error: `${key} must be a string` }, { status: 400 })
+    } else if (value.trim().length > max) {
+      return Response.json({ ok: false, error: `${key} must be ${max} characters or fewer` }, { status: 400 })
+    } else {
+      const trimmed = value.trim()
+      changes[key] = trimmed.length > 0 ? trimmed : null
+    }
+  }
+
   // Anthropic API key
   if (body.anthropic_api_key !== undefined) {
     changes.anthropic_api_key = typeof body.anthropic_api_key === 'string' && body.anthropic_api_key.trim().length > 0

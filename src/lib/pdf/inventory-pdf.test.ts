@@ -77,4 +77,47 @@ describe('buildInventoryPdf', () => {
     expect(pageCount(pdf)).toBeGreaterThan(2)
     expect(containsText(pdf, 'continued')).toBe(true)
   })
+
+  it('stamps shipper name and addresses on every page without changing page count', async () => {
+    const boxes = [makeBox('WH01-B', 'Bedroom', 2), makeBox('WH02-K', 'Kitchen', 3)]
+    const shipper = {
+      name: 'Mark Whooley',
+      fromAddress: '12 Fairy Lane\nDublin',
+      toAddress: '8 Harbour Rd, Auckland',
+    }
+    const pdf = await buildInventoryPdf({ boxes, shipper }, { compress: false })
+    // 2 inventory pages + 4 labels → 1 label page; footer adds no pages.
+    expect(pageCount(pdf)).toBe(2 + labelPageCount(2))
+    expect(containsText(pdf, 'Mark Whooley')).toBe(true)
+    // Address newlines collapse to ", " on a single footer line.
+    expect(containsText(pdf, 'From: 12 Fairy Lane, Dublin')).toBe(true)
+    expect(containsText(pdf, 'To: 8 Harbour Rd, Auckland')).toBe(true)
+    // One footer per page: the name appears on all three pages.
+    const joined = pdf
+      .toString('latin1')
+      .replace(/>\s*-?\d+(\.\d+)?\s*</g, '')
+    const nameHex = Buffer.from('Mark Whooley', 'ascii').toString('hex')
+    expect(joined.split(nameHex).length - 1).toBe(3)
+  })
+
+  it('skips footer lines without data and renders no footer when shipper is absent', async () => {
+    const boxes = [makeBox('WH01-B')]
+    const nameOnly = await buildInventoryPdf(
+      { boxes, shipper: { name: 'Mark Whooley' } },
+      { compress: false },
+    )
+    expect(containsText(nameOnly, 'Mark Whooley')).toBe(true)
+    expect(containsText(nameOnly, 'From:')).toBe(false)
+    expect(containsText(nameOnly, 'To:')).toBe(false)
+
+    const noShipper = await buildInventoryPdf({ boxes }, { compress: false })
+    expect(pageCount(noShipper)).toBe(2)
+    expect(containsText(noShipper, 'From:')).toBe(false)
+
+    const emptyShipper = await buildInventoryPdf(
+      { boxes, shipper: { name: '  ', fromAddress: null } },
+      { compress: false },
+    )
+    expect(pageCount(emptyShipper)).toBe(2)
+  })
 })

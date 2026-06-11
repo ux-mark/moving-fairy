@@ -71,6 +71,10 @@ export interface UserProfile {
    * assessment and per-item chat prompt. Null when the owner hasn't set any.
    */
   assessment_guidance: string | null
+  /** Shipping details printed in the inventory PDF footer. */
+  full_name: string | null
+  from_address: string | null
+  to_address: string | null
 }
 
 export interface ItemAssessment {

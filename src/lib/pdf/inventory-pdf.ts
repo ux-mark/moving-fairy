@@ -11,14 +11,27 @@ export type InventoryBox = {
   items: InventoryItem[]
 }
 
+export type InventoryShipper = {
+  name?: string | null
+  fromAddress?: string | null
+  toAddress?: string | null
+}
+
 export type InventoryPdfInput = {
   boxes: InventoryBox[]
+  /** Optional owner details stamped in a footer on every page. */
+  shipper?: InventoryShipper
 }
 
 // US Letter in points.
 const PAGE_WIDTH = 612
 const PAGE_HEIGHT = 792
 const MARGIN = 54 // 0.75in
+
+// Shipper footer: stamped on every buffered page after content is laid out.
+const FOOTER_TOP = PAGE_HEIGHT - 47
+const FOOTER_NAME_SIZE = 9
+const FOOTER_ADDR_SIZE = 8.5
 
 // Cut-out label grid: 2 columns × 4 rows = 8 labels per page. Each box gets
 // two identical labels, so its pair always sits side by side in one row.
@@ -100,8 +113,9 @@ function addLabelPages(doc: PDFKit.PDFDocument, boxes: InventoryBox[]) {
   if (labels.length === 0) return
 
   const gridMargin = 36 // 0.5in — labels can run closer to the edge
+  const gridMarginBottom = 64 // leave room for the shipper footer below the cut lines
   const cellWidth = (PAGE_WIDTH - gridMargin * 2) / LABELS_PER_ROW
-  const cellHeight = (PAGE_HEIGHT - gridMargin * 2) / LABEL_ROWS_PER_PAGE
+  const cellHeight = (PAGE_HEIGHT - gridMargin - gridMarginBottom) / LABEL_ROWS_PER_PAGE
 
   labels.forEach((box, i) => {
     const slot = i % LABELS_PER_PAGE
@@ -145,6 +159,44 @@ function addLabelPages(doc: PDFKit.PDFDocument, boxes: InventoryBox[]) {
   })
 }
 
+/** Multiline address → single footer line. */
+function collapseAddress(addr: string): string {
+  return addr.replace(/\s*\r?\n+\s*/g, ', ').trim()
+}
+
+function stampShipperFooters(
+  doc: PDFKit.PDFDocument,
+  shipper: InventoryShipper | undefined,
+) {
+  const name = shipper?.name?.trim() || null
+  const from = shipper?.fromAddress?.trim() ? collapseAddress(shipper.fromAddress!) : null
+  const to = shipper?.toAddress?.trim() ? collapseAddress(shipper.toAddress!) : null
+  if (!name && !from && !to) return
+
+  const addressLine = [from && `From: ${from}`, to && `To: ${to}`]
+    .filter(Boolean)
+    .join('   ')
+  const textWidth = PAGE_WIDTH - MARGIN * 2
+
+  const range = doc.bufferedPageRange()
+  for (let i = range.start; i < range.start + range.count; i++) {
+    doc.switchToPage(i)
+    // Footer sits inside the page's bottom margin — disable it while
+    // stamping so pdfkit doesn't spawn an extra page.
+    doc.page.margins.bottom = 0
+    let y = FOOTER_TOP
+    if (name) {
+      doc.font('Helvetica-Bold').fontSize(FOOTER_NAME_SIZE).fillColor('#000')
+      doc.text(name, MARGIN, y, { width: textWidth, height: 11, ellipsis: true })
+      y += 12
+    }
+    if (addressLine) {
+      doc.font('Helvetica').fontSize(FOOTER_ADDR_SIZE).fillColor('#777')
+      doc.text(addressLine, MARGIN, y, { width: textWidth, height: 22, ellipsis: true })
+    }
+  }
+}
+
 /**
  * Build the inventory PDF: one section per packed container (code + item
  * list only), followed by a cut-out label section (two labels per box,
@@ -158,6 +210,7 @@ export function buildInventoryPdf(
     const doc = new PDFDocument({
       size: 'LETTER',
       autoFirstPage: false,
+      bufferPages: true,
       compress: opts.compress ?? true,
       margins: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN },
     })
@@ -170,6 +223,7 @@ export function buildInventoryPdf(
     const boxes = sortedByLabel(input.boxes)
     addInventoryPages(doc, boxes.filter((b) => b.items.length > 0))
     addLabelPages(doc, boxes)
+    stampShipperFooters(doc, input.shipper)
 
     doc.end()
   })
