@@ -66,6 +66,8 @@ interface BoxCardProps {
   onAddExistingItem?: ((boxId: string, assessmentId: string) => void) | undefined;
   onRemoveItem?: ((boxId: string, boxItemId: string) => void) | undefined;
   onMarkPacked?: ((boxId: string) => void) | undefined;
+  /** Revert a packed box to packing — late finds mean boxes reopen. */
+  onReopen?: ((boxId: string) => void) | undefined;
   onUpdateBox?: ((boxId: string, updates: { label?: string; room_name?: string; room_code?: string; size?: string; is_biosecurity?: boolean }) => void) | undefined;
   /** Whether this is the active "packing into" box (left accent + Active chip). */
   isActive?: boolean | undefined;
@@ -1060,6 +1062,7 @@ export function BoxCard({
   onAddExistingItem,
   onRemoveItem,
   onMarkPacked,
+  onReopen,
   onUpdateBox,
   scanResult,
   flaggedItems = [],
@@ -1603,6 +1606,24 @@ export function BoxCard({
                       }}
                     >
                       Mark as packed
+                    </Button>
+                  </div>
+                )}
+
+                {/* Reopen a packed box — back to "still packing". Not
+                    destructive, so no confirm dialog. */}
+                {isPacked && onReopen && (
+                  <div className={styles.markPackedRow}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className={styles.markPackedButton ?? ""}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onReopen(box.id);
+                      }}
+                    >
+                      Reopen box
                     </Button>
                   </div>
                 )}

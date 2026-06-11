@@ -263,6 +263,24 @@ export function BoxPanel({ panelId: id, entityId }: PanelContentProps) {
     [refreshBoxes]
   )
 
+  const handleReopen = useCallback(
+    async (boxId: string) => {
+      try {
+        const res = await fetch(`/api/boxes/${boxId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'packing' }),
+        })
+        if (!res.ok) throw new Error('Failed to update box status')
+        await refreshBoxes()
+      } catch (err) {
+        console.error('Failed to reopen box:', err)
+        setToast({ message: ownerCopy.itinerary.saveError, variant: 'error' })
+      }
+    },
+    [refreshBoxes]
+  )
+
   const handleUpdateBox = useCallback(
     async (
       boxId: string,
@@ -695,6 +713,7 @@ export function BoxPanel({ panelId: id, entityId }: PanelContentProps) {
         onAddExistingItem={handleAddExistingItem}
         onRemoveItem={handleRemoveItem}
         onMarkPacked={handleMarkPacked}
+        onReopen={handleReopen}
         onUpdateBox={handleUpdateBox}
         biosecItemCount={biosecItemCount}
         onMarkBiosecurity={handleMarkBiosecurity}
