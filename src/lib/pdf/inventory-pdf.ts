@@ -173,9 +173,11 @@ function stampShipperFooters(
   const to = shipper?.toAddress?.trim() ? collapseAddress(shipper.toAddress!) : null
   if (!name && !from && !to) return
 
-  const addressLine = [from && `From: ${from}`, to && `To: ${to}`]
-    .filter(Boolean)
-    .join('   ')
+  // From and To each get their own full line — addresses on a customs-facing
+  // document must not be squeezed onto one shared, clipping line.
+  const addressLines = [from && `From: ${from}`, to && `To: ${to}`].filter(
+    (l): l is string => Boolean(l),
+  )
   const textWidth = PAGE_WIDTH - MARGIN * 2
 
   const range = doc.bufferedPageRange()
@@ -190,9 +192,10 @@ function stampShipperFooters(
       doc.text(name, MARGIN, y, { width: textWidth, height: 11, ellipsis: true })
       y += 12
     }
-    if (addressLine) {
-      doc.font('Helvetica').fontSize(FOOTER_ADDR_SIZE).fillColor('#777')
-      doc.text(addressLine, MARGIN, y, { width: textWidth, height: 22, ellipsis: true })
+    doc.font('Helvetica').fontSize(FOOTER_ADDR_SIZE).fillColor('#777')
+    for (const line of addressLines) {
+      doc.text(line, MARGIN, y, { width: textWidth, height: 11, ellipsis: true })
+      y += 11
     }
   }
 }
