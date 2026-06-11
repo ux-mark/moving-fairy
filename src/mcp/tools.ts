@@ -24,7 +24,7 @@ function getAdminClient() {
 
 export async function updateUserProfile(
   profileId: string,
-  changes: Partial<Pick<UserProfile, 'departure_country' | 'arrival_country' | 'onward_country' | 'onward_timeline' | 'equipment' | 'anthropic_api_key' | 'assessment_guidance' | 'full_name' | 'from_address' | 'to_address'>>
+  changes: Partial<Pick<UserProfile, 'departure_country' | 'arrival_country' | 'onward_country' | 'onward_timeline' | 'equipment' | 'anthropic_api_key' | 'assessment_guidance' | 'full_name' | 'from_address' | 'to_address' | 'mover_reference'>>
 ): Promise<UserProfile> {
   const supabase = getAdminClient()
   const { data, error } = await supabase

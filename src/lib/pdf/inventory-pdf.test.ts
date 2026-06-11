@@ -78,21 +78,23 @@ describe('buildInventoryPdf', () => {
     expect(containsText(pdf, 'continued')).toBe(true)
   })
 
-  it('stamps shipper name and addresses on every page without changing page count', async () => {
+  it('prints shipper details on every page (header block on inventory pages, footer on label pages)', async () => {
     const boxes = [makeBox('WH01-B', 'Bedroom', 2), makeBox('WH02-K', 'Kitchen', 3)]
     const shipper = {
       name: 'Mark Whooley',
       fromAddress: '12 Fairy Lane\nDublin',
       toAddress: '8 Harbour Rd, Auckland',
+      reference: 'MV-2026-0042',
     }
     const pdf = await buildInventoryPdf({ boxes, shipper }, { compress: false })
-    // 2 inventory pages + 4 labels → 1 label page; footer adds no pages.
+    // 2 inventory pages + 4 labels → 1 label page; shipper details add no pages.
     expect(pageCount(pdf)).toBe(2 + labelPageCount(2))
     expect(containsText(pdf, 'Mark Whooley')).toBe(true)
-    // Address newlines collapse to ", " on a single footer line.
+    // Address newlines collapse to ", " on a single line.
     expect(containsText(pdf, 'From: 12 Fairy Lane, Dublin')).toBe(true)
     expect(containsText(pdf, 'To: 8 Harbour Rd, Auckland')).toBe(true)
-    // One footer per page: the name appears on all three pages.
+    expect(containsText(pdf, 'Reference: MV-2026-0042')).toBe(true)
+    // Once per page: header block on each inventory page + label-page footer.
     const joined = pdf
       .toString('latin1')
       .replace(/>\s*-?\d+(\.\d+)?\s*</g, '')

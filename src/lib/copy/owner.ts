@@ -175,10 +175,11 @@ export const ownerCopy = {
     shippingHint: 'Add your shipping details to print them on the PDF',
     shippingPanelTitle: 'Shipping details',
     shippingPanelHelper:
-      'Your name and addresses print at the foot of every page of the inventory PDF.',
+      'Your name, addresses and mover reference print on every page of the inventory PDF.',
     shippingFullName: 'Full name',
     shippingFromAddress: 'From address',
     shippingToAddress: 'To address',
+    shippingMoverReference: 'Mover reference',
     shippingSaved: 'Shipping details saved',
     shippingLoadError: 'Could not load your shipping details.',
     shippingSaveError: 'Could not save your shipping details. Please try again.',

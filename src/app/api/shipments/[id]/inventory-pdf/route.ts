@@ -37,6 +37,7 @@ export async function GET(
         name: profile.full_name,
         fromAddress: profile.from_address,
         toAddress: profile.to_address,
+        reference: profile.mover_reference,
       },
     })
     const filename = `inventory-${manifest.shipment.label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.pdf`

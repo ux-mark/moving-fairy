@@ -15,6 +15,8 @@ export type InventoryShipper = {
   name?: string | null
   fromAddress?: string | null
   toAddress?: string | null
+  /** Reference number provided by the moving company. */
+  reference?: string | null
 }
 
 export type InventoryPdfInput = {
@@ -28,10 +30,28 @@ const PAGE_WIDTH = 612
 const PAGE_HEIGHT = 792
 const MARGIN = 54 // 0.75in
 
-// Shipper footer: stamped on every buffered page after content is laid out.
-const FOOTER_TOP = PAGE_HEIGHT - 47
+// Shipper footer (label pages only — inventory pages carry the details in
+// their header block): up to four stamped lines, kept clear of the cut grid.
+const FOOTER_TOP = PAGE_HEIGHT - 58
 const FOOTER_NAME_SIZE = 9
 const FOOTER_ADDR_SIZE = 8.5
+
+/** Normalised shipper content; null when nothing was provided. */
+function shipperContent(
+  shipper: InventoryShipper | undefined,
+): { name: string | null; lines: string[] } | null {
+  const name = shipper?.name?.trim() || null
+  const from = shipper?.fromAddress?.trim() ? collapseAddress(shipper.fromAddress!) : null
+  const to = shipper?.toAddress?.trim() ? collapseAddress(shipper.toAddress!) : null
+  const ref = shipper?.reference?.trim() || null
+  if (!name && !from && !to && !ref) return null
+  const lines = [
+    from && `From: ${from}`,
+    to && `To: ${to}`,
+    ref && `Reference: ${ref}`,
+  ].filter((l): l is string => Boolean(l))
+  return { name, lines }
+}
 
 // Cut-out label grid: 2 columns × 4 rows = 8 labels per page. Each box gets
 // two identical labels, so its pair always sits side by side in one row.
@@ -50,7 +70,11 @@ function sortedByLabel(boxes: InventoryBox[]): InventoryBox[] {
   )
 }
 
-function addInventoryPages(doc: PDFKit.PDFDocument, boxes: InventoryBox[]) {
+function addInventoryPages(
+  doc: PDFKit.PDFDocument,
+  boxes: InventoryBox[],
+  shipper: ReturnType<typeof shipperContent>,
+) {
   const maxY = PAGE_HEIGHT - MARGIN
   const textWidth = PAGE_WIDTH - MARGIN * 2
 
@@ -59,6 +83,11 @@ function addInventoryPages(doc: PDFKit.PDFDocument, boxes: InventoryBox[]) {
   // Helvetica ascent ≈ 0.718em — offset the smaller room name down so the
   // two sit on a shared baseline.
   const BASELINE_OFFSET = (CODE_SIZE - ROOM_SIZE) * 0.718
+
+  // Compact one-line form for continuation pages.
+  const compactShipper = shipper
+    ? [shipper.name, ...shipper.lines].filter(Boolean).join('   ')
+    : null
 
   for (const box of boxes) {
     doc.addPage()
@@ -73,6 +102,20 @@ function addInventoryPages(doc: PDFKit.PDFDocument, boxes: InventoryBox[]) {
       lineBreak: false,
     })
     doc.y = MARGIN + headerHeight
+
+    // Shipper block — critical information, directly under the header.
+    // Wrapped, never truncated.
+    if (shipper) {
+      doc.moveDown(0.4)
+      if (shipper.name) {
+        doc.font('Helvetica-Bold').fontSize(11).fillColor('#000')
+        doc.text(shipper.name, MARGIN, doc.y, { width: textWidth })
+      }
+      doc.font('Helvetica').fontSize(9.5).fillColor('#444')
+      for (const line of shipper.lines) {
+        doc.text(line, MARGIN, doc.y + 1, { width: textWidth })
+      }
+    }
     doc.moveDown(0.6)
 
     for (const item of box.items) {
@@ -93,6 +136,10 @@ function addInventoryPages(doc: PDFKit.PDFDocument, boxes: InventoryBox[]) {
         doc.text(`${box.label} ${box.room_name} — continued`, MARGIN, MARGIN, {
           width: textWidth,
         })
+        if (compactShipper) {
+          doc.font('Helvetica').fontSize(8.5).fillColor('#777')
+          doc.text(compactShipper, MARGIN, doc.y + 2, { width: textWidth })
+        }
         doc.moveDown(0.8)
       }
 
@@ -164,36 +211,33 @@ function collapseAddress(addr: string): string {
   return addr.replace(/\s*\r?\n+\s*/g, ', ').trim()
 }
 
-function stampShipperFooters(
+/**
+ * Stamp the shipper details at the foot of the label pages (pages from
+ * `fromPage` onward). Inventory pages carry the details in their header
+ * block instead.
+ */
+function stampLabelFooters(
   doc: PDFKit.PDFDocument,
-  shipper: InventoryShipper | undefined,
+  shipper: ReturnType<typeof shipperContent>,
+  fromPage: number,
 ) {
-  const name = shipper?.name?.trim() || null
-  const from = shipper?.fromAddress?.trim() ? collapseAddress(shipper.fromAddress!) : null
-  const to = shipper?.toAddress?.trim() ? collapseAddress(shipper.toAddress!) : null
-  if (!name && !from && !to) return
-
-  // From and To each get their own full line — addresses on a customs-facing
-  // document must not be squeezed onto one shared, clipping line.
-  const addressLines = [from && `From: ${from}`, to && `To: ${to}`].filter(
-    (l): l is string => Boolean(l),
-  )
+  if (!shipper) return
   const textWidth = PAGE_WIDTH - MARGIN * 2
 
   const range = doc.bufferedPageRange()
-  for (let i = range.start; i < range.start + range.count; i++) {
+  for (let i = Math.max(range.start, fromPage); i < range.start + range.count; i++) {
     doc.switchToPage(i)
     // Footer sits inside the page's bottom margin — disable it while
     // stamping so pdfkit doesn't spawn an extra page.
     doc.page.margins.bottom = 0
     let y = FOOTER_TOP
-    if (name) {
+    if (shipper.name) {
       doc.font('Helvetica-Bold').fontSize(FOOTER_NAME_SIZE).fillColor('#000')
-      doc.text(name, MARGIN, y, { width: textWidth, height: 11, ellipsis: true })
+      doc.text(shipper.name, MARGIN, y, { width: textWidth, height: 11, ellipsis: true })
       y += 12
     }
     doc.font('Helvetica').fontSize(FOOTER_ADDR_SIZE).fillColor('#777')
-    for (const line of addressLines) {
+    for (const line of shipper.lines) {
       doc.text(line, MARGIN, y, { width: textWidth, height: 11, ellipsis: true })
       y += 11
     }
@@ -224,9 +268,11 @@ export function buildInventoryPdf(
     doc.on('error', reject)
 
     const boxes = sortedByLabel(input.boxes)
-    addInventoryPages(doc, boxes.filter((b) => b.items.length > 0))
+    const shipper = shipperContent(input.shipper)
+    addInventoryPages(doc, boxes.filter((b) => b.items.length > 0), shipper)
+    const inventoryPageCount = doc.bufferedPageRange().count
     addLabelPages(doc, boxes)
-    stampShipperFooters(doc, input.shipper)
+    stampLabelFooters(doc, shipper, inventoryPageCount)
 
     doc.end()
   })

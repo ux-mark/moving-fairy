@@ -113,6 +113,7 @@ export async function PATCH(request: Request) {
     { key: 'full_name', max: 120 },
     { key: 'from_address', max: 500 },
     { key: 'to_address', max: 500 },
+    { key: 'mover_reference', max: 255 },
   ] as const
   for (const { key, max } of SHIPPING_FIELDS) {
     const value = body[key]

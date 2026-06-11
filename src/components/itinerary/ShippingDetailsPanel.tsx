@@ -31,6 +31,7 @@ export function ShippingDetailsPanel({
   const [fullName, setFullName] = useState('')
   const [fromAddress, setFromAddress] = useState('')
   const [toAddress, setToAddress] = useState('')
+  const [moverReference, setMoverReference] = useState('')
 
   // Load current profile when panel opens
   useEffect(() => {
@@ -51,6 +52,7 @@ export function ShippingDetailsPanel({
         setFullName(p.full_name ?? '')
         setFromAddress(p.from_address ?? '')
         setToAddress(p.to_address ?? '')
+        setMoverReference(p.mover_reference ?? '')
       })
       .catch(() => setError(copy.shippingLoadError))
       .finally(() => setIsLoading(false))
@@ -69,6 +71,7 @@ export function ShippingDetailsPanel({
           full_name: fullName,
           from_address: fromAddress,
           to_address: toAddress,
+          mover_reference: moverReference,
         }),
       })
 
@@ -91,7 +94,7 @@ export function ShippingDetailsPanel({
     } finally {
       setIsSaving(false)
     }
-  }, [fullName, fromAddress, toAddress, onClose, onSaved])
+  }, [fullName, fromAddress, toAddress, moverReference, onClose, onSaved])
 
   return (
     <EditPanel
@@ -154,6 +157,20 @@ export function ShippingDetailsPanel({
               rows={3}
               placeholder="The address you're moving to"
               className={styles.textarea}
+            />
+          </div>
+
+          <div className={styles.fieldGroup}>
+            <label htmlFor="shipping-mover-reference" className={styles.label}>
+              {copy.shippingMoverReference}
+            </label>
+            <input
+              id="shipping-mover-reference"
+              value={moverReference}
+              onChange={(e) => setMoverReference(e.target.value)}
+              maxLength={255}
+              placeholder="Reference number from your moving company"
+              className={styles.input}
             />
           </div>
 
