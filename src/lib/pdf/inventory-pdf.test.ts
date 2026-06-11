@@ -162,3 +162,24 @@ describe('biosecurity declare info', () => {
     expect(containsText(clean, 'Biosecurity')).toBe(false)
   })
 })
+
+describe('two-column item lists', () => {
+  it('switches to two columns instead of a continuation page when that fits', async () => {
+    // ~40 short items overflow one single-column page but fit two columns.
+    const box = makeBox('WH06-T', 'Toys', 40)
+    const pdf = await buildInventoryPdf({ boxes: [box] }, { compress: false })
+    expect(pageCount(pdf)).toBe(1 + labelPageCount(1))
+    expect(containsText(pdf, 'continued')).toBe(false)
+    expect(containsText(pdf, 'Item 40')).toBe(true)
+  })
+
+  it('still flows to continuation pages when even two columns overflow', async () => {
+    const pdf = await buildInventoryPdf(
+      { boxes: [makeBox('WH01-B', 'Bedroom', 150)] },
+      { compress: false },
+    )
+    expect(pageCount(pdf)).toBeGreaterThan(2)
+    expect(containsText(pdf, 'continued')).toBe(true)
+    expect(containsText(pdf, 'Item 150')).toBe(true)
+  })
+})

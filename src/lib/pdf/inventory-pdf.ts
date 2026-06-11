@@ -239,52 +239,81 @@ function addInventoryPages(
     }
     doc.moveDown(0.8)
 
-    for (const item of box.items) {
+    const measureItem = (item: InventoryItem, width: number): number => {
       const desc = item.description?.trim() || null
-      const biosecSuffix = item.biosecurity
-        ? ` — ${BIOSEC_ITEM_LABELS[item.biosecurity]}`
-        : ''
-
+      const suffix = item.biosecurity ? ` — ${BIOSEC_ITEM_LABELS[item.biosecurity]}` : ''
       doc.font('Helvetica').fontSize(12)
-      const nameHeight = doc.heightOfString(item.name + biosecSuffix, {
-        width: textWidth,
-      })
-      let descHeight = 0
+      const nameH = doc.heightOfString(item.name + suffix, { width })
+      let descH = 0
       if (desc) {
         doc.fontSize(9.5)
-        descHeight = doc.heightOfString(desc, { width: textWidth - 12 })
+        descH = doc.heightOfString(desc, { width: width - 12 }) + 2
       }
-      const entryHeight = nameHeight + (desc ? descHeight + 2 : 0) + 8
+      return nameH + descH + 8
+    }
 
-      if (doc.y + entryHeight > maxY) {
-        doc.addPage()
-        doc.font('Helvetica-Bold').fontSize(11).fillColor('#666')
-        doc.text(`${box.label} ${box.room_name} — continued`, MARGIN, MARGIN, {
-          width: textWidth,
-        })
-        if (compactShipper) {
-          doc.font('Helvetica').fontSize(8.5).fillColor('#777')
-          doc.text(compactShipper, MARGIN, doc.y + 2, { width: textWidth })
-        }
-        doc.moveDown(0.8)
-      }
-
+    const renderItem = (item: InventoryItem, x: number, y: number, width: number): void => {
+      const desc = item.description?.trim() || null
       doc.font('Helvetica').fontSize(12).fillColor('#000')
       if (item.biosecurity) {
-        doc.text(item.name, MARGIN, doc.y, { width: textWidth, continued: true })
+        doc.text(item.name, x, y, { width, continued: true })
         doc
           .font('Helvetica-Bold')
           .fillColor(BIOSEC_FG)
           .text(` — ${BIOSEC_ITEM_LABELS[item.biosecurity]}`)
         doc.fillColor('#000')
       } else {
-        doc.text(item.name, MARGIN, doc.y, { width: textWidth })
+        doc.text(item.name, x, y, { width })
       }
       if (desc) {
         doc.font('Helvetica').fontSize(9.5).fillColor('#555')
-        doc.text(desc, MARGIN + 12, doc.y + 2, { width: textWidth - 12 })
+        doc.text(desc, x + 12, doc.y + 2, { width: width - 12 })
       }
-      doc.y += 8
+    }
+
+    const continuationHeader = (): void => {
+      doc.addPage()
+      doc.font('Helvetica-Bold').fontSize(11).fillColor('#666')
+      doc.text(`${box.label} ${box.room_name} — continued`, MARGIN, MARGIN, {
+        width: textWidth,
+      })
+      if (compactShipper) {
+        doc.font('Helvetica').fontSize(8.5).fillColor('#777')
+        doc.text(compactShipper, MARGIN, doc.y + 2, { width: textWidth })
+      }
+      doc.moveDown(0.8)
+    }
+
+    // Lists that fit the first page stay single-column; lists that would
+    // wrap to a continuation page switch to two columns to save paper.
+    const singleColTotal = box.items.reduce(
+      (sum, it) => sum + measureItem(it, textWidth),
+      0,
+    )
+    const twoCols = doc.y + singleColTotal > maxY
+    const COL_GAP = 24
+    const colWidth = twoCols ? (textWidth - COL_GAP) / 2 : textWidth
+
+    let col = 0
+    let colTop = doc.y
+    let y = colTop
+    for (const item of box.items) {
+      const h = measureItem(item, colWidth)
+      // `y > colTop` guard: an entry taller than a whole column still renders
+      // rather than looping forever.
+      if (y + h > maxY && y > colTop) {
+        if (twoCols && col === 0) {
+          col = 1
+          y = colTop
+        } else {
+          continuationHeader()
+          col = 0
+          colTop = doc.y
+          y = colTop
+        }
+      }
+      renderItem(item, MARGIN + col * (colWidth + COL_GAP), y, colWidth)
+      y += h
     }
   }
 }
