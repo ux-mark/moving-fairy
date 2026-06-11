@@ -1,0 +1,80 @@
+// @vitest-environment node
+import { describe, it, expect } from 'vitest'
+import {
+  buildInventoryPdf,
+  labelPageCount,
+  LABELS_PER_PAGE,
+  type InventoryBox,
+} from './inventory-pdf'
+
+function makeBox(label: string, room = 'Bedroom', itemCount = 1): InventoryBox {
+  return {
+    label,
+    room_name: room,
+    items: Array.from({ length: itemCount }, (_, i) => ({
+      name: `Item ${i + 1}`,
+      description: i % 2 === 0 ? `Description for item ${i + 1}` : null,
+    })),
+  }
+}
+
+/** Count rendered pages by their object headers in the raw PDF. */
+function pageCount(pdf: Buffer): number {
+  return (pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length
+}
+
+/**
+ * Uncompressed pdfkit content streams hex-encode text into TJ arrays, split
+ * by kerning adjustments (`<6162> 10 <6364>`); join the runs before matching.
+ */
+function containsText(pdf: Buffer, text: string): boolean {
+  const joined = pdf.toString('latin1').replace(/>\s*-?\d+(\.\d+)?\s*</g, '')
+  return joined.includes(Buffer.from(text, 'ascii').toString('hex'))
+}
+
+describe('labelPageCount', () => {
+  it('packs two labels per box, 8 labels per page', () => {
+    expect(LABELS_PER_PAGE).toBe(8)
+    expect(labelPageCount(1)).toBe(1) // 2 labels
+    expect(labelPageCount(4)).toBe(1) // 8 labels — exactly one page
+    expect(labelPageCount(5)).toBe(2) // 10 labels
+    expect(labelPageCount(7)).toBe(2) // 14 labels
+    expect(labelPageCount(8)).toBe(2) // 16 labels — exactly two pages
+    expect(labelPageCount(9)).toBe(3)
+  })
+})
+
+describe('buildInventoryPdf', () => {
+  it('produces a valid PDF (bytes start with %PDF)', async () => {
+    const pdf = await buildInventoryPdf({ boxes: [makeBox('WH01-B')] })
+    expect(pdf.subarray(0, 5).toString('ascii')).toBe('%PDF-')
+    expect(pdf.length).toBeGreaterThan(500)
+  })
+
+  it('renders one inventory page per box plus packed label pages', async () => {
+    // 7 boxes, short item lists: 7 inventory pages + 14 labels → 2 label pages.
+    const boxes = Array.from({ length: 7 }, (_, i) =>
+      makeBox(`WH0${i + 1}-A`, 'Kitchen', 3),
+    )
+    const pdf = await buildInventoryPdf({ boxes })
+    expect(pageCount(pdf)).toBe(7 + labelPageCount(7))
+  })
+
+  it('skips empty boxes in the inventory section but still labels them', async () => {
+    // 1 packed box + 1 empty box: 1 inventory page, 4 labels → 1 label page.
+    const boxes = [makeBox('WH01-B', 'Bedroom', 2), makeBox('WH02-K', 'Kitchen', 0)]
+    const pdf = await buildInventoryPdf({ boxes }, { compress: false })
+    expect(pageCount(pdf)).toBe(2)
+    expect(containsText(pdf, 'WH02-K')).toBe(true)
+  })
+
+  it('flows long item lists onto continuation pages', async () => {
+    const pdf = await buildInventoryPdf(
+      { boxes: [makeBox('WH01-B', 'Bedroom', 80)] },
+      { compress: false },
+    )
+    // 80 items cannot fit one letter page; labels add exactly one more page.
+    expect(pageCount(pdf)).toBeGreaterThan(2)
+    expect(containsText(pdf, 'continued')).toBe(true)
+  })
+})
