@@ -171,6 +171,17 @@ export const ownerCopy = {
     exportCsv: 'Export CSV',
     exportPdf: 'Download PDF',
     exportPdfBusy: 'Preparing PDF…',
+    shippingDetails: 'Shipping details',
+    shippingHint: 'Add your shipping details to print them on the PDF',
+    shippingPanelTitle: 'Shipping details',
+    shippingPanelHelper:
+      'Your name and addresses print at the foot of every page of the inventory PDF.',
+    shippingFullName: 'Full name',
+    shippingFromAddress: 'From address',
+    shippingToAddress: 'To address',
+    shippingSaved: 'Shipping details saved',
+    shippingLoadError: 'Could not load your shipping details.',
+    shippingSaveError: 'Could not save your shipping details. Please try again.',
     emptyHeading: 'No items packed for this leg yet',
     emptyDescription:
       'Items with a SHIP or CARRY verdict show up here once they\'re assigned to a box.',

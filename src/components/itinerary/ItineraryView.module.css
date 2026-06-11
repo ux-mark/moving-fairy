@@ -180,6 +180,11 @@
   cursor: not-allowed;
 }
 
+.shippingHint {
+  font-size: 13px;
+  color: var(--color-text-muted, #666);
+}
+
 .shareBanner {
   display: flex;
   align-items: center;

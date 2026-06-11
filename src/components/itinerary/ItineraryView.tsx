@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   FileText,
+  MapPin,
   ShieldAlert,
   Check,
   ChevronDown,
@@ -22,10 +23,11 @@ import { EditablePill, type EditablePillOption } from '@/components/shared/Edita
 import { CurrencySelect } from '@/components/shared/CurrencySelect'
 import { BoxSelect, type BoxSelectOption } from '@/components/boxes/BoxSelect'
 import { BoxPill } from '@/components/boxes/BoxPill'
+import { ShippingDetailsPanel } from '@/components/itinerary/ShippingDetailsPanel'
 import { originSideFromTrigger, usePanels } from '@/components/panels'
 import { BiosecurityFlag, Verdict } from '@/lib/constants'
 import type { Manifest, ManifestBox } from '@/mcp/shipments'
-import type { ItemAssessment, Shipment } from '@/types/database'
+import type { ItemAssessment, Shipment, UserProfile } from '@/types/database'
 
 import styles from './ItineraryView.module.css'
 
@@ -604,6 +606,27 @@ export function ItineraryView({ shipments, activeShipmentId, manifest }: Props) 
     window.setTimeout(() => setPdfBusy(false), 3000)
   }
 
+  // Shipping details (name + from/to addresses) print on every PDF page.
+  // Editable in place; the hint nudges without ever blocking the download.
+  const [shippingOpen, setShippingOpen] = useState(false)
+  const shippingTriggerRef = useRef<HTMLElement | null>(null)
+  const [shippingProfile, setShippingProfile] = useState<UserProfile | null>(null)
+  useEffect(() => {
+    fetch('/api/profile')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.ok && data.profile) setShippingProfile(data.profile as UserProfile)
+      })
+      .catch(() => {
+        // No hint shown — the panel still loads its own copy when opened.
+      })
+  }, [])
+  const shippingMissing =
+    shippingProfile !== null &&
+    !shippingProfile.full_name &&
+    !shippingProfile.from_address &&
+    !shippingProfile.to_address
+
   if (shipments.length === 0) {
     return (
       <div className={styles.root}>
@@ -713,7 +736,30 @@ export function ItineraryView({ shipments, activeShipmentId, manifest }: Props) 
               <FileText size={16} aria-hidden="true" />
               {pdfBusy ? ownerCopy.itinerary.exportPdfBusy : ownerCopy.itinerary.exportPdf}
             </a>
+            <button
+              type="button"
+              className={styles.exportLink}
+              onClick={(e) => {
+                shippingTriggerRef.current = e.currentTarget
+                setShippingOpen(true)
+              }}
+            >
+              <MapPin size={16} aria-hidden="true" />
+              {ownerCopy.itinerary.shippingDetails}
+            </button>
+            {shippingMissing && (
+              <span className={styles.shippingHint}>
+                {ownerCopy.itinerary.shippingHint}
+              </span>
+            )}
           </section>
+
+          <ShippingDetailsPanel
+            open={shippingOpen}
+            onClose={() => setShippingOpen(false)}
+            onSaved={setShippingProfile}
+            triggerRef={shippingTriggerRef}
+          />
 
           {shareUrl && (
             <div className={styles.shareBanner} role="status">
