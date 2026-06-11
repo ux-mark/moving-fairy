@@ -20,12 +20,9 @@ const BIOSEC_ITEM_LABELS: Record<NonNullable<InventoryItem['biosecurity']>, stri
   high_risk: 'High risk',
   prohibited: 'Prohibited',
 }
-const BIOSEC_AMBER = '#92400e'
-const BIOSEC_RED = '#b91c1c'
-
-function biosecColour(level: NonNullable<InventoryItem['biosecurity']>): string {
-  return level === 'prohibited' ? BIOSEC_RED : BIOSEC_AMBER
-}
+// The document is printed in black and white — emphasis comes from weight,
+// never colour.
+const BIOSEC_FG = '#000'
 
 /** A box needs border attention if any item is flagged or it's manually marked. */
 function boxBiosecCount(box: InventoryBox): number {
@@ -103,10 +100,11 @@ const CARD_BODY_SIZE = 12
 const CARD_HEAD_LINE = 17 // heading line height incl. gap to the value below
 const CARD_PAD = 14
 const CARD_COL_GAP = 28
-const CARD_ACCENT = '#16a34a' // --color-primary
-const CARD_BG = '#f3f8f4'
-const CARD_HEADING_FG = '#166534'
-const CARD_BODY_FG = '#1f2937'
+// Black-and-white print palette: greyscale panel, black accent and headings.
+const CARD_ACCENT = '#111111'
+const CARD_BG = '#f2f2f2'
+const CARD_HEADING_FG = '#000'
+const CARD_BODY_FG = '#222'
 
 /**
  * The consignment card: name on top, bold "From" | "To" headings side by
@@ -220,7 +218,7 @@ function addInventoryPages(
     const biosecCount = boxBiosecCount(box)
     if (biosecCount > 0 || box.biosecurity) {
       doc.moveDown(0.3)
-      doc.font('Helvetica-Bold').fontSize(11).fillColor(BIOSEC_AMBER)
+      doc.font('Helvetica-Bold').fontSize(11).fillColor(BIOSEC_FG)
       doc.text(
         biosecCount > 0
           ? `Biosecurity: ${biosecCount} item${biosecCount === 1 ? '' : 's'} to declare`
@@ -276,7 +274,7 @@ function addInventoryPages(
         doc.text(item.name, MARGIN, doc.y, { width: textWidth, continued: true })
         doc
           .font('Helvetica-Bold')
-          .fillColor(biosecColour(item.biosecurity))
+          .fillColor(BIOSEC_FG)
           .text(` — ${BIOSEC_ITEM_LABELS[item.biosecurity]}`)
         doc.fillColor('#000')
       } else {
@@ -348,7 +346,7 @@ function addLabelPages(doc: PDFKit.PDFDocument, boxes: InventoryBox[]) {
       align: 'center',
     })
     if (isBiosec) {
-      doc.font('Helvetica-Bold').fontSize(LABEL_BIOSEC_SIZE).fillColor(BIOSEC_AMBER)
+      doc.font('Helvetica-Bold').fontSize(LABEL_BIOSEC_SIZE).fillColor(BIOSEC_FG)
       doc.text('Biosecurity — declare', x + pad, startY + codeHeight + 6 + roomHeight + 6, {
         width: innerWidth,
         align: 'center',
