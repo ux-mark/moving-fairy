@@ -923,6 +923,39 @@ export async function renameBoxRoom(
  * Returns every box in the family that was updated so the client can relabel
  * them together.
  */
+
+/**
+ * Delete a box. Guard rails: owner-checked, EMPTY only (any box_item —
+ * including scan drafts — blocks with an Error the route maps to 409), and
+ * never a shipped/arrived box. box_scan rows cascade at the DB level.
+ */
+export async function deleteBox(boxId: string, userProfileId: string): Promise<void> {
+  const supabase = getAdminClient()
+  await assertBoxOwner(boxId, userProfileId)
+
+  const { data: box, error: boxErr } = await supabase
+    .from('box')
+    .select('status')
+    .eq('id', boxId)
+    .single()
+  if (boxErr || !box) throw new Error('Box not found')
+  if (box.status === BoxStatus.SHIPPED || box.status === BoxStatus.ARRIVED) {
+    throw new Error('Shipped boxes cannot be deleted')
+  }
+
+  const { count, error: countErr } = await supabase
+    .from('box_item')
+    .select('id', { count: 'exact', head: true })
+    .eq('box_id', boxId)
+  if (countErr) throw new Error(countErr.message)
+  if ((count ?? 0) > 0) {
+    throw new Error('Only empty boxes can be deleted — remove its items first')
+  }
+
+  const { error } = await supabase.from('box').delete().eq('id', boxId)
+  if (error) throw new Error(error.message)
+}
+
 export async function setRoomCode(
   userProfileId: string,
   roomName: string,

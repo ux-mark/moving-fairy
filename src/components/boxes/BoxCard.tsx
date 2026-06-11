@@ -68,6 +68,8 @@ interface BoxCardProps {
   onMarkPacked?: ((boxId: string) => void) | undefined;
   /** Revert a packed box to packing — late finds mean boxes reopen. */
   onReopen?: ((boxId: string) => void) | undefined;
+  /** Delete this box — only offered while it's empty and unshipped. */
+  onDeleteBox?: ((boxId: string) => void) | undefined;
   onUpdateBox?: ((boxId: string, updates: { label?: string; room_name?: string; room_code?: string; size?: string; is_biosecurity?: boolean }) => void) | undefined;
   /** Whether this is the active "packing into" box (left accent + Active chip). */
   isActive?: boolean | undefined;
@@ -1063,6 +1065,7 @@ export function BoxCard({
   onRemoveItem,
   onMarkPacked,
   onReopen,
+  onDeleteBox,
   onUpdateBox,
   scanResult,
   flaggedItems = [],
@@ -1105,6 +1108,8 @@ export function BoxCard({
   // stays calm.
   const isDropTarget = useDroppableBox(droppableBoxId);
   const [confirmPackedOpen, setConfirmPackedOpen] = useState(false);
+  const [confirmDeleteBoxOpen, setConfirmDeleteBoxOpen] = useState(false);
+  const deleteBoxTriggerRef = useRef<HTMLButtonElement>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [localStickerUrl, setLocalStickerUrl] = useState<string | null>(null);
   const prefersReducedMotion = useReducedMotion();
@@ -1627,6 +1632,23 @@ export function BoxCard({
                     </Button>
                   </div>
                 )}
+
+                {/* Delete — empty, unshipped boxes only. */}
+                {onDeleteBox && !isShipped && items.length === 0 && (
+                  <div className={styles.markPackedRow}>
+                    <Button
+                      ref={deleteBoxTriggerRef}
+                      variant="ghost"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmDeleteBoxOpen(true);
+                      }}
+                    >
+                      Delete box
+                    </Button>
+                  </div>
+                )}
               </div>
             </motion.div>
           )}
@@ -1654,6 +1676,24 @@ export function BoxCard({
         onConfirm={handleConfirmPacked}
         triggerRef={triggerRef}
       />
+
+      {/* Delete empty box confirmation dialog */}
+      {onDeleteBox && (
+        <ConfirmDialog
+          isOpen={confirmDeleteBoxOpen}
+          onClose={() => setConfirmDeleteBoxOpen(false)}
+          title={`Delete ${box.label}?`}
+          description="The box and its labels disappear from packing and the itinerary. This can't be undone."
+          confirmLabel="Delete box"
+          cancelLabel="Cancel"
+          variant="danger"
+          onConfirm={() => {
+            setConfirmDeleteBoxOpen(false);
+            onDeleteBox(box.id);
+          }}
+          triggerRef={deleteBoxTriggerRef}
+        />
+      )}
     </>
   );
 }
