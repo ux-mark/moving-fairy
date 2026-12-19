@@ -99,7 +99,7 @@ describe('GET /api/shipments/:id/inventory-pdf', () => {
 
   it('passes the shipper details and keeps only declare-or-higher biosecurity flags', async () => {
     await callGet()
-    const input = mockBuildInventoryPdf.mock.calls[0][0]
+    const input = mockBuildInventoryPdf.mock.calls[0]![0]
     expect(input.shipper).toEqual({
       name: 'Ada Byrne',
       fromAddress: '12 Elm St, Boston MA',
