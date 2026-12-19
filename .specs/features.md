@@ -266,6 +266,30 @@ What you can do now: When you are packing and you put an item in a box that Aisl
 
 ---
 
+## Inventory PDF and Box Labels
+
+**Added**: 2026-06-11 (shipped 2026-12)
+**Status**: available
+
+What you can do now: From a shipment on your itinerary you download a printable inventory: one consignment card per box listing everything inside, with any items that must be declared at the border marked, followed by pages of cut-out labels for the boxes themselves. Your name, both addresses and your mover's reference print on every page, so the movers and customs can match every sheet to you.
+
+### How it works
+
+1. On the itinerary, beside **Download PDF**, you tap **Shipping details** and fill in your full name, the address you are moving from, the address you are moving to, and the reference number your moving company gave you. Tap **Save**. Until you have added a name or an address, a hint beside the download reminds you; it never stops the download.
+2. You tap **Download PDF**. The button reads "Preparing PDF…" while the file is built, then your browser downloads it.
+3. The first pages list each box as a card: its label, its room, and its items with a short description. Items flagged "declare", "high risk" or "prohibited" for biosecurity are marked. A box with too many items for one page lists them in two columns.
+4. The last pages are cut-out box labels: two for every box (empty boxes included), eight to a letter-size page, in large type with the room name beside its code.
+
+### What to know
+
+- Download PDF replaces the old "Save as PDF" print view.
+- The PDF is black and white throughout, so it prints cleanly on any printer.
+- Items flagged "declare" or higher also show a biosecurity badge in your item lists and panels, with text as well as colour.
+- Boxes: a packed box now has **Reopen box**, which puts it back to packing when you find something late. An empty box that has not shipped has **Delete box**, which asks you to confirm first. A box with anything in it, or one already shipped, cannot be deleted.
+- You can give several rooms the same room code (for example, all the bedrooms under one code). Each box still gets its own number, so no two labels are the same.
+
+---
+
 <!-- Entry format:
 
 ## Feature Name
