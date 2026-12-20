@@ -272,3 +272,9 @@ tablet:           iPad viewport, WebKit
 - GDPR: all user data stays in EU. No exceptions.
 - The Dynastar DS-5500 transformer (5,500W, bi-directional) may be part of a user's move — factor into all electrical item assessments when present in user profile.
 - At launch, users provide their own Anthropic API key (from console.anthropic.com — separate from a claude.ai subscription). The key is stored encrypted at rest and used server-to-server only.
+
+---
+
+## Repo-specific rules
+
+- **Aisling answers every user-facing relocation question.** Her agent definition, `.claude/agents/aisling.md`, is the single source of truth for item decisions, customs, voltage and shipping knowledge: it holds all of it inline and depends on no external reference files. Change her knowledge there, not in a separate document.
