@@ -196,7 +196,7 @@ font-family: 'Source Sans 3', 'Segoe UI', Arial, ui-sans-serif, system-ui, -appl
 ### Tooling
 
 **Build-time:**
-- `eslint-plugin-jsx-a11y` — catches missing alt text, invalid ARIA, missing labels. Runs on save and in CI.
+- oxlint's `jsx-a11y` rules (the full jsx-a11y recommended set) — catch missing alt text, invalid ARIA, missing labels. `npm run lint`.
 - TypeScript strict mode — ARIA prop typo detection
 
 **Test-time:**
@@ -256,9 +256,9 @@ tablet:           iPad viewport, WebKit
 ## Code Style
 
 - TypeScript strict mode: `"strict": true` in `tsconfig.json`
-- ESLint with `eslint-plugin-jsx-a11y` and `@typescript-eslint`
+- oxlint (`.oxlintrc.json`): Next.js, React and React hooks, jsx-a11y, TypeScript and import rules, carried over rule by rule from the former ESLint config (eslint-config-next core-web-vitals + typescript, jsx-a11y recommended). Replaced ESLint so TypeScript could move to its current major (owner's decision, 18 Dec 2026). `eslint-disable` comments are honoured by oxlint.
 - Prettier for formatting
-- No `any` types without a `// eslint-disable` comment explaining why
+- No `any` types without an `// eslint-disable-next-line` comment explaining why (oxlint reads these)
 - Server Components by default; opt into `"use client"` only when needed (event handlers, browser APIs, Framer Motion)
 - `cn()` (wraps clsx) for all conditional class strings
 

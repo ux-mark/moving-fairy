@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   // pdfkit reads its bundled AFM font metrics from node_modules at runtime;
   // Next's bundling breaks those reads, so keep it external.
   serverExternalPackages: ['pdfkit'],
+  // Next 16.5 writes an AGENTS.md into the repo on every `next dev`/`next build`.
+  // This repo's agent instructions live in CLAUDE.md, so keep the tree clean.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   ...(lanIp ? { allowedDevOrigins: [lanIp] } : {}),
   turbopack: {
     root: process.cwd(),
