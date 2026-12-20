@@ -180,6 +180,11 @@
   cursor: not-allowed;
 }
 
+.shippingHint {
+  font-size: 13px;
+  color: var(--color-text-muted, #666);
+}
+
 .shareBanner {
   display: flex;
   align-items: center;
@@ -453,154 +458,6 @@
   white-space: nowrap;
 }
 
-/* Print-only manifest header — hidden on screen, shown by @media print. */
-.printHeader {
-  display: none;
-}
-
-.printTitle {
-  font-size: 18px;
-  font-weight: 700;
-  margin: 0;
-  color: #000;
-}
-
-.printMeta {
-  font-size: 12px;
-  margin: 2px 0 0;
-  color: #000;
-}
-
-/* ---- Print: render a clean manifest -----------------------------------
- * Browser "Save as PDF" pipes through @media print. We hide the leg tabs,
- * the action row, and the share banner (all interactive chrome), then
- * neutralise the accordion so every box's items show as a flat list.
- * Page-breaks avoid splitting a box across pages where possible.
- */
-@media print {
-  .root {
-    max-width: none;
-    padding: 0;
-    gap: 12px;
-  }
-
-  /* Interactive chrome and edit-only affordances come off the page. */
-  .tabs,
-  .actions,
-  .shareBanner,
-  .openBoxLink,
-  .removeBtn,
-  .actionsCell,
-  .savedTick,
-  .addDescBtn,
-  .chevron {
-    display: none !important;
-  }
-
-  /* Print-only manifest header (hidden on screen). */
-  .printHeader {
-    display: block !important;
-  }
-
-  /* Stack boxes then the biosecurity rail full-width — no cramped cockpit. */
-  .cockpit {
-    display: block !important;
-  }
-
-  .totals {
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-  }
-
-  .totalsTile {
-    border-color: #ccc;
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
-
-  .boxes {
-    border-color: #ccc;
-  }
-
-  .boxRow {
-    page-break-inside: avoid;
-    break-inside: avoid;
-    border-color: #ddd;
-  }
-
-  .boxHeader {
-    cursor: default;
-  }
-
-  .biosec,
-  .biosecRail {
-    page-break-inside: avoid;
-    break-inside: avoid;
-    border-color: #ccc;
-  }
-
-  .biosecItem {
-    border-color: #ddd;
-  }
-
-  /* Drop the Actions column — a manifest doesn't carry edit controls. */
-  .colHeader,
-  .itemGridRow {
-    grid-template-columns:
-      minmax(0, 1.6fr) minmax(80px, 0.8fr) minmax(120px, 1fr) minmax(96px, 0.9fr) minmax(100px, 0.9fr);
-  }
-
-  .colHeader .colHeaderCell:last-child {
-    display: none;
-  }
-
-  /* The currency prints as the prefix (e.g. "EUR 120"); reveal it. The
-     CurrencySelect trigger hides itself in print (see CurrencySelect.module.css). */
-  .currencyPrefix {
-    display: inline !important;
-  }
-
-  /* Flatten the remaining editable controls to plain text — no borders,
-     no native dropdown chevrons, no input chrome. Their current value is
-     what prints. */
-  .valueInput,
-  .boxSelect,
-  .nameInput,
-  .descInput {
-    -webkit-appearance: none;
-    appearance: none;
-    border: none !important;
-    background: none !important;
-    box-shadow: none !important;
-    outline: none !important;
-    padding: 0 !important;
-    margin: 0;
-    width: auto !important;
-    min-width: 0 !important;
-    min-height: 0 !important;
-    color: #000 !important;
-    font-size: 13px !important;
-  }
-
-  /* The description is part of the manifest record (esp. biosecurity detail):
-     print it in full as wrapped text beneath the item, not as an input box. */
-  .nameInput {
-    font-weight: 600;
-  }
-
-  .descRow {
-    padding: 0 0 4px !important;
-  }
-
-  .descInput {
-    width: 100% !important;
-    height: auto !important;
-    white-space: pre-wrap;
-    resize: none;
-    color: #333 !important;
-  }
-}
-
 /* ============================================================
    Inline-editable manifest — desktop ARIA grid
    ============================================================ */
@@ -703,16 +560,6 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-
-/* Hidden on screen — the currency <select> already shows the currency, so a
-   prefix would just double it (e.g. "AUD 220 AUD"). Revealed only in print,
-   where the select is hidden and the value needs to read as "EUR 120". */
-.currencyPrefix {
-  display: none;
-  font-size: 12px;
-  color: var(--color-text-muted, #666);
-  font-variant-numeric: tabular-nums;
 }
 
 .valueInput {

@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { getBoxRoomName, renameBoxRoom, setBoxBiosecurity, setBoxNumber, setRoomCode, updateBoxCbm, updateBoxLabel, updateBoxManifestUrl, updateBoxSize, updateBoxStatus } from '@/mcp'
+import { deleteBox, getBoxRoomName, renameBoxRoom, setBoxBiosecurity, setBoxNumber, setRoomCode, updateBoxCbm, updateBoxLabel, updateBoxManifestUrl, updateBoxSize, updateBoxStatus } from '@/mcp'
 import { getAuthenticatedProfile } from '@/lib/auth'
 import { BoxSize, BoxStatus } from '@/lib/constants'
 
@@ -110,6 +110,35 @@ export async function PATCH(
     const message = err instanceof Error ? err.message : 'Unexpected error'
     if (message === 'Box not found') {
       return Response.json({ ok: false, error: message }, { status: 404 })
+    }
+    return Response.json({ ok: false, error: message }, { status: 500 })
+  }
+}
+
+// DELETE /api/boxes/:boxId — empty boxes only (items block with 409)
+export async function DELETE(
+  _req: NextRequest,
+  { params }: { params: Promise<{ boxId: string }> },
+) {
+  const { user, profile } = await getAuthenticatedProfile()
+  if (!user || !profile) {
+    return Response.json({ ok: false, error: 'Not authenticated' }, { status: 401 })
+  }
+  const { boxId } = await params
+
+  try {
+    await deleteBox(boxId, profile.id)
+    return Response.json({ ok: true })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unexpected error'
+    if (message === 'Box not found') {
+      return Response.json({ ok: false, error: message }, { status: 404 })
+    }
+    if (message.startsWith('Only empty boxes')) {
+      return Response.json({ ok: false, error: message }, { status: 409 })
+    }
+    if (message.startsWith('Shipped boxes')) {
+      return Response.json({ ok: false, error: message }, { status: 400 })
     }
     return Response.json({ ok: false, error: message }, { status: 500 })
   }

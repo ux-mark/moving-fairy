@@ -32,6 +32,8 @@ interface BoxListProps {
   onAddItem?: ((boxId: string, itemName: string) => void) | undefined;
   onRemoveItem?: ((boxId: string, boxItemId: string) => void) | undefined;
   onMarkPacked?: ((boxId: string) => void) | undefined;
+  onReopen?: ((boxId: string) => void) | undefined;
+  onDeleteBox?: ((boxId: string) => void) | undefined;
   onAddToBox?: ((itemAssessmentId: string, boxId: string) => void) | undefined;
   /** Batch add — used by desktop multi-select and multi-item drag. */
   onAddManyToBox?: ((itemAssessmentIds: string[], boxId: string) => void) | undefined;
@@ -80,6 +82,8 @@ export function BoxList({
   onAddItem,
   onRemoveItem,
   onMarkPacked,
+  onReopen,
+  onDeleteBox,
   onAddToBox,
   onAddManyToBox,
   onUpdateBox,
@@ -393,6 +397,8 @@ export function BoxList({
                   {...(onAddToBox ? { onAddExistingItem: handleAddExistingItem } : {})}
                   {...(onRemoveItem ? { onRemoveItem } : {})}
                   {...(onMarkPacked ? { onMarkPacked } : {})}
+                  {...(onReopen ? { onReopen } : {})}
+                  {...(onDeleteBox ? { onDeleteBox } : {})}
                   {...(onUpdateBox ? { onUpdateBox } : {})}
                   {...(scanResults?.[box.id] ? { scanResult: scanResults[box.id] } : {})}
                   flaggedItems={flaggedItemsByBox?.[box.id] ?? []}
@@ -439,6 +445,8 @@ export function BoxList({
                   {...(onAddToBox ? { onAddExistingItem: handleAddExistingItem } : {})}
                   {...(onRemoveItem ? { onRemoveItem } : {})}
                   {...(onMarkPacked ? { onMarkPacked } : {})}
+                  {...(onReopen ? { onReopen } : {})}
+                  {...(onDeleteBox ? { onDeleteBox } : {})}
                   {...(onUpdateBox ? { onUpdateBox } : {})}
                   {...(scanResults?.[box.id] ? { scanResult: scanResults[box.id] } : {})}
                   flaggedItems={flaggedItemsByBox?.[box.id] ?? []}

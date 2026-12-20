@@ -1,0 +1,102 @@
+/* ShippingDetailsPanel styles using Nós DS tokens */
+
+.loadingWrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 0;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-bottom: 24px;
+}
+
+.helper {
+  font-size: 14px;
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.input,
+.textarea {
+  width: 100%;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-input);
+  background: var(--color-bg-card);
+  font-size: 16px;
+  color: var(--color-text-primary);
+  transition: border-color var(--transition-fast);
+}
+
+.input {
+  height: 44px;
+  padding: 0 12px;
+}
+
+.textarea {
+  min-height: 44px;
+  padding: 10px 12px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--color-text-placeholder);
+}
+
+.input:focus-visible,
+.textarea:focus-visible {
+  outline: none;
+  border-color: var(--color-border-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 15%, transparent);
+}
+
+.errorBanner {
+  border-radius: var(--radius-lg);
+  background: var(--color-error-bg);
+  border: 1px solid var(--color-error-border);
+  padding: 8px 12px;
+}
+
+.errorText {
+  font-size: 14px;
+  color: var(--color-error);
+  margin: 0;
+}
+
+.successBanner {
+  border-radius: var(--radius-lg);
+  background: var(--color-success-bg);
+  padding: 8px 12px;
+}
+
+.successText {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-success-dark);
+  margin: 0;
+}
+
+/* ---- Mobile font-size bumps ---- */
+@media (max-width: 767px) {
+  .label,
+  .helper {
+    font-size: 16px;
+  }
+}

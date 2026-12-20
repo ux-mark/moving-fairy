@@ -24,7 +24,7 @@ function getAdminClient() {
 
 export async function updateUserProfile(
   profileId: string,
-  changes: Partial<Pick<UserProfile, 'departure_country' | 'arrival_country' | 'onward_country' | 'onward_timeline' | 'equipment' | 'anthropic_api_key' | 'assessment_guidance'>>
+  changes: Partial<Pick<UserProfile, 'departure_country' | 'arrival_country' | 'onward_country' | 'onward_timeline' | 'equipment' | 'anthropic_api_key' | 'assessment_guidance' | 'full_name' | 'from_address' | 'to_address' | 'mover_reference'>>
 ): Promise<UserProfile> {
   const supabase = getAdminClient()
   const { data, error } = await supabase
@@ -923,6 +923,39 @@ export async function renameBoxRoom(
  * Returns every box in the family that was updated so the client can relabel
  * them together.
  */
+
+/**
+ * Delete a box. Guard rails: owner-checked, EMPTY only (any box_item —
+ * including scan drafts — blocks with an Error the route maps to 409), and
+ * never a shipped/arrived box. box_scan rows cascade at the DB level.
+ */
+export async function deleteBox(boxId: string, userProfileId: string): Promise<void> {
+  const supabase = getAdminClient()
+  await assertBoxOwner(boxId, userProfileId)
+
+  const { data: box, error: boxErr } = await supabase
+    .from('box')
+    .select('status')
+    .eq('id', boxId)
+    .single()
+  if (boxErr || !box) throw new Error('Box not found')
+  if (box.status === BoxStatus.SHIPPED || box.status === BoxStatus.ARRIVED) {
+    throw new Error('Shipped boxes cannot be deleted')
+  }
+
+  const { count, error: countErr } = await supabase
+    .from('box_item')
+    .select('id', { count: 'exact', head: true })
+    .eq('box_id', boxId)
+  if (countErr) throw new Error(countErr.message)
+  if ((count ?? 0) > 0) {
+    throw new Error('Only empty boxes can be deleted — remove its items first')
+  }
+
+  const { error } = await supabase.from('box').delete().eq('id', boxId)
+  if (error) throw new Error(error.message)
+}
+
 export async function setRoomCode(
   userProfileId: string,
   roomName: string,
@@ -937,8 +970,7 @@ export async function setRoomCode(
 
   const family = roomFamily(roomName)
 
-  // Fetch the user's standard boxes once: drives both the collision check and
-  // the family fan-out below.
+  // Fetch the user's standard boxes once for the family fan-out below.
   const { data: others, error: othersErr } = await supabase
     .from('box')
     .select('id, box_type, room_name, room_code, box_number')
@@ -946,16 +978,12 @@ export async function setRoomCode(
     .eq('box_type', BoxType.STANDARD)
   if (othersErr) throw new Error(othersErr.message)
 
-  // Collision check: reject if a DIFFERENT family (same user) already uses this
-  // code, case-insensitively (codes are short identifiers — treat AB and ab as
-  // one).
-  for (const b of others ?? []) {
-    if (roomFamily(b.room_name as string) === family) continue
-    const existing = (b.room_code as string | null) ?? roomCode(b.room_name as string)
-    if (existing.toLowerCase() === code.toLowerCase()) {
-      throw new Error(`Code "${code}" is already used by ${b.room_name}`)
-    }
-  }
+  // Sharing a code across room families is allowed by design (user decision
+  // 2026-06-11): the owner may group several rooms under one code (WH01-R,
+  // WH05-R, …). Labels stay unique regardless — box_number is unique per
+  // user (uq_box_number), so the number always disambiguates. uniqueRoomCode
+  // still picks non-colliding defaults for NEW rooms; only explicit
+  // assignment shares.
 
   // Every standard box in this family, relabelled from its own number.
   const roomBoxes = (others ?? []).filter(

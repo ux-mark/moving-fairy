@@ -61,7 +61,7 @@ const isTravellingBox = (box: Box) =>
  * a refetch (realtime carries the change to every other surface).
  */
 export function BoxPanel({ panelId: id, entityId }: PanelContentProps) {
-  const { setPanelTitle } = usePanels()
+  const { setPanelTitle, closePanel } = usePanels()
   const profileId = useProfileId()
   const { rows: boxes, isLoading, refresh: refreshBoxes } = useBoxes()
   const { items: allItems, refresh: refreshItems } = useItems(profileId)
@@ -261,6 +261,42 @@ export function BoxPanel({ panelId: id, entityId }: PanelContentProps) {
       }
     },
     [refreshBoxes]
+  )
+
+  const handleReopen = useCallback(
+    async (boxId: string) => {
+      try {
+        const res = await fetch(`/api/boxes/${boxId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'packing' }),
+        })
+        if (!res.ok) throw new Error('Failed to update box status')
+        await refreshBoxes()
+      } catch (err) {
+        console.error('Failed to reopen box:', err)
+        setToast({ message: ownerCopy.itinerary.saveError, variant: 'error' })
+      }
+    },
+    [refreshBoxes]
+  )
+
+  const handleDeleteBox = useCallback(
+    async (boxId: string) => {
+      try {
+        const res = await fetch(`/api/boxes/${boxId}`, { method: 'DELETE' })
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { error?: string }
+          throw new Error(data.error ?? 'Failed to delete box')
+        }
+        await refreshBoxes()
+        closePanel(id)
+      } catch (err) {
+        console.error('Failed to delete box:', err)
+        setToast({ message: ownerCopy.itinerary.saveError, variant: 'error' })
+      }
+    },
+    [refreshBoxes, closePanel, id]
   )
 
   const handleUpdateBox = useCallback(
@@ -695,6 +731,8 @@ export function BoxPanel({ panelId: id, entityId }: PanelContentProps) {
         onAddExistingItem={handleAddExistingItem}
         onRemoveItem={handleRemoveItem}
         onMarkPacked={handleMarkPacked}
+        onReopen={handleReopen}
+        onDeleteBox={handleDeleteBox}
         onUpdateBox={handleUpdateBox}
         biosecItemCount={biosecItemCount}
         onMarkBiosecurity={handleMarkBiosecurity}

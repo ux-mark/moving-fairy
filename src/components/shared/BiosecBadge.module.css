@@ -1,0 +1,22 @@
+/* BiosecBadge — read-only declare/high-risk/prohibited indicator on items. */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4, 0.25rem);
+  padding: 2px var(--space-8, 0.5rem);
+  border-radius: var(--radius-pill, 999px);
+  font-size: var(--font-size-xs, 11px);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.md {
+  padding: var(--space-4, 0.25rem) var(--space-10, 0.625rem);
+  font-size: var(--font-size-sm, 13px);
+}
+
+.icon {
+  flex-shrink: 0;
+}

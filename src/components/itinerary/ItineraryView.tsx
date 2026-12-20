@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   FileText,
+  MapPin,
   ShieldAlert,
   Check,
   ChevronDown,
@@ -22,10 +23,11 @@ import { EditablePill, type EditablePillOption } from '@/components/shared/Edita
 import { CurrencySelect } from '@/components/shared/CurrencySelect'
 import { BoxSelect, type BoxSelectOption } from '@/components/boxes/BoxSelect'
 import { BoxPill } from '@/components/boxes/BoxPill'
+import { ShippingDetailsPanel } from '@/components/itinerary/ShippingDetailsPanel'
 import { originSideFromTrigger, usePanels } from '@/components/panels'
 import { BiosecurityFlag, Verdict } from '@/lib/constants'
 import type { Manifest, ManifestBox } from '@/mcp/shipments'
-import type { ItemAssessment, Shipment } from '@/types/database'
+import type { ItemAssessment, Shipment, UserProfile } from '@/types/database'
 
 import styles from './ItineraryView.module.css'
 
@@ -595,32 +597,35 @@ export function ItineraryView({ shipments, activeShipmentId, manifest }: Props) 
     [manifestState, removeEntry],
   )
 
-  const [printDate, setPrintDate] = useState('')
-
-  const handlePrint = () => {
-    if (!manifestState) return
-    // Stamp the manifest with the date it was produced. Set here (on a user
-    // click, client-only) rather than at render time to avoid an SSR/client
-    // hydration mismatch on the date.
-    setPrintDate(
-      new Date().toLocaleDateString('en-IE', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }),
-    )
-    // Snapshot the current open state, expand every box for the print, then
-    // restore once the browser print dialog has closed. The browser handles
-    // PDF rendering via "Save as PDF" — we just make sure nothing is hidden.
-    const previousOpen = openBoxIds
-    setOpenBoxIds(new Set(manifestState.boxes.map((b) => b.box.id)))
-
-    // Wait a tick so React commits the expanded state before printing.
-    requestAnimationFrame(() => {
-      window.print()
-      setOpenBoxIds(previousOpen)
-    })
+  // Brief busy state for the PDF download. A plain <a download> is the most
+  // reliable path on mobile Safari, so there's no completion event — reset on
+  // a short timer instead.
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const handlePdfClick = () => {
+    setPdfBusy(true)
+    window.setTimeout(() => setPdfBusy(false), 3000)
   }
+
+  // Shipping details (name + from/to addresses) print on every PDF page.
+  // Editable in place; the hint nudges without ever blocking the download.
+  const [shippingOpen, setShippingOpen] = useState(false)
+  const shippingTriggerRef = useRef<HTMLElement | null>(null)
+  const [shippingProfile, setShippingProfile] = useState<UserProfile | null>(null)
+  useEffect(() => {
+    fetch('/api/profile')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.ok && data.profile) setShippingProfile(data.profile as UserProfile)
+      })
+      .catch(() => {
+        // No hint shown — the panel still loads its own copy when opened.
+      })
+  }, [])
+  const shippingMissing =
+    shippingProfile !== null &&
+    !shippingProfile.full_name &&
+    !shippingProfile.from_address &&
+    !shippingProfile.to_address
 
   if (shipments.length === 0) {
     return (
@@ -675,30 +680,6 @@ export function ItineraryView({ shipments, activeShipmentId, manifest }: Props) 
         </div>
       ) : (
         <>
-          {/* Print-only manifest header — gives the packing company and
-              biosecurity a titled, dated document rather than a bare app view. */}
-          <div className={styles.printHeader} aria-hidden="true">
-            <p className={styles.printTitle}>
-              {ownerCopy.itinerary.printManifestTitle}
-              {(() => {
-                const legLabel = shipments.find((s) => s.id === activeShipmentId)?.label
-                return legLabel ? ` — ${legLabel}` : ''
-              })()}
-            </p>
-            <p className={styles.printMeta}>
-              {printDate ? `${ownerCopy.itinerary.printPreparedOn(printDate)} · ` : ''}
-              {totalItemCount} items · {ownerCopy.itinerary.declaredValue}{' '}
-              {formatCurrency(liveTotals.declared_value, liveTotals.currency)} ·{' '}
-              {(() => {
-                const biosecTotal =
-                  liveTotals.biosec.declare +
-                  liveTotals.biosec.high_risk +
-                  liveTotals.biosec.prohibited
-                return `${biosecTotal} biosecurity ${biosecTotal === 1 ? 'item' : 'items'}`
-              })()}
-            </p>
-          </div>
-
           {/* Totals */}
           <section className={styles.totals} aria-label={ownerCopy.itinerary.totalsLabel}>
             <div className={styles.totalsTile}>
@@ -745,16 +726,40 @@ export function ItineraryView({ shipments, activeShipmentId, manifest }: Props) 
               <Download size={16} aria-hidden="true" />
               {ownerCopy.itinerary.exportCsv}
             </a>
+            <a
+              className={styles.exportLink}
+              href={`/api/shipments/${activeShipmentId}/inventory-pdf`}
+              download
+              aria-disabled={pdfBusy || undefined}
+              onClick={handlePdfClick}
+            >
+              <FileText size={16} aria-hidden="true" />
+              {pdfBusy ? ownerCopy.itinerary.exportPdfBusy : ownerCopy.itinerary.exportPdf}
+            </a>
             <button
               type="button"
               className={styles.exportLink}
-              onClick={handlePrint}
-              disabled={!manifestState || manifestState.boxes.length === 0}
+              onClick={(e) => {
+                shippingTriggerRef.current = e.currentTarget
+                setShippingOpen(true)
+              }}
             >
-              <FileText size={16} aria-hidden="true" />
-              {ownerCopy.itinerary.exportPdf}
+              <MapPin size={16} aria-hidden="true" />
+              {ownerCopy.itinerary.shippingDetails}
             </button>
+            {shippingMissing && (
+              <span className={styles.shippingHint}>
+                {ownerCopy.itinerary.shippingHint}
+              </span>
+            )}
           </section>
+
+          <ShippingDetailsPanel
+            open={shippingOpen}
+            onClose={() => setShippingOpen(false)}
+            onSaved={setShippingProfile}
+            triggerRef={shippingTriggerRef}
+          />
 
           {shareUrl && (
             <div className={styles.shareBanner} role="status">
@@ -1191,9 +1196,6 @@ function ItineraryItemRow({
 
   const valueField = (
     <div className={styles.valueField}>
-      <span className={styles.currencyPrefix} aria-hidden="true">
-        {itemCurrency}
-      </span>
       <input
         type="number"
         inputMode="decimal"

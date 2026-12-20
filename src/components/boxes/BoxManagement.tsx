@@ -409,6 +409,42 @@ export function BoxManagement({
     }
   }, []);
 
+  const handleReopen = useCallback(async (boxId: string) => {
+    try {
+      const res = await fetch(`/api/boxes/${boxId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "packing" }),
+      });
+
+      if (!res.ok) throw new Error("Failed to update box status");
+      const updatedBox: Box = await res.json();
+      setBoxes((prev) =>
+        prev.map((b) => (b.id === boxId ? updatedBox : b))
+      );
+    } catch (err) {
+      console.error("Failed to reopen box:", err);
+    }
+  }, []);
+
+  const handleDeleteBox = useCallback(async (boxId: string) => {
+    try {
+      const res = await fetch(`/api/boxes/${boxId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error ?? "Failed to delete box");
+      }
+      setBoxes((prev) => prev.filter((b) => b.id !== boxId));
+      setBoxItems((prev) => {
+        const next = { ...prev };
+        delete next[boxId];
+        return next;
+      });
+    } catch (err) {
+      console.error("Failed to delete box:", err);
+    }
+  }, []);
+
   // Core add: POSTs a single assessment to a box, updates local state, and
   // returns the created BoxItem (or null on failure). No toast — callers decide.
   const addOneToBox = useCallback(
@@ -1147,6 +1183,8 @@ export function BoxManagement({
         onAddItem={handleAddItem}
         onRemoveItem={handleRemoveItem}
         onMarkPacked={handleMarkPacked}
+        onReopen={handleReopen}
+        onDeleteBox={handleDeleteBox}
         onAddToBox={handleAddToBox}
         onAddManyToBox={handleAddManyToBox}
         onUpdateBox={handleUpdateBox}

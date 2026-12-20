@@ -6,6 +6,7 @@ import { Button, ConfirmDialog, Spinner } from '@thefairies/design-system/compon
 
 import { ItemEditPanel } from '@/components/decisions/ItemEditPanel'
 import { VerdictPicker } from '@/components/decisions/VerdictPicker'
+import { BiosecBadge } from '@/components/shared/BiosecBadge'
 import { useItems } from '@/lib/hooks/useItems'
 import { useBoxes } from '@/lib/hooks/useBoxes'
 import { useProfileId } from '@/lib/hooks/useProfileId'
@@ -267,6 +268,7 @@ export function ItemPanel({ panelId: id, entityId }: PanelContentProps) {
                 >
                   {verdictLabel}
                 </span>
+                <BiosecBadge flag={item.biosecurity_flag} size="md" />
                 {confidence !== null && (
                   <span className={styles.confidence}>
                     {confidence}% confidence
@@ -313,6 +315,7 @@ export function ItemPanel({ panelId: id, entityId }: PanelContentProps) {
                 <span className={styles.noVerdictText}>
                   No recommendation yet
                 </span>
+                <BiosecBadge flag={item.biosecurity_flag} size="md" />
               </div>
               <div className={styles.verdictActions}>
                 <Button

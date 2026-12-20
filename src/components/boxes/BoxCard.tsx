@@ -20,6 +20,7 @@ import { Button, ConfirmDialog } from "@thefairies/design-system/components";
 import { BoxStatusBadge } from "@/components/boxes/BoxStatusBadge";
 import { BoxSizeBadge } from "@/components/boxes/BoxSizeBadge";
 import { VerdictBadge } from "@/components/chat/VerdictBadge";
+import { BiosecBadge } from "@/components/shared/BiosecBadge";
 import { FlagIndicator } from "@/components/boxes/FlagIndicator";
 import { FlaggedItemCard } from "@/components/boxes/FlaggedItemCard";
 import { StickerThumbnail } from "@/components/boxes/StickerThumbnail";
@@ -65,6 +66,10 @@ interface BoxCardProps {
   onAddExistingItem?: ((boxId: string, assessmentId: string) => void) | undefined;
   onRemoveItem?: ((boxId: string, boxItemId: string) => void) | undefined;
   onMarkPacked?: ((boxId: string) => void) | undefined;
+  /** Revert a packed box to packing — late finds mean boxes reopen. */
+  onReopen?: ((boxId: string) => void) | undefined;
+  /** Delete this box — only offered while it's empty and unshipped. */
+  onDeleteBox?: ((boxId: string) => void) | undefined;
   onUpdateBox?: ((boxId: string, updates: { label?: string; room_name?: string; room_code?: string; size?: string; is_biosecurity?: boolean }) => void) | undefined;
   /** Whether this is the active "packing into" box (left accent + Active chip). */
   isActive?: boolean | undefined;
@@ -992,6 +997,7 @@ function MergedItemList({
               {assessment && (
                 <VerdictBadge verdict={assessment.verdict} />
               )}
+              {assessment && <BiosecBadge flag={assessment.biosecurity_flag} />}
             </>
           );
 
@@ -1058,6 +1064,8 @@ export function BoxCard({
   onAddExistingItem,
   onRemoveItem,
   onMarkPacked,
+  onReopen,
+  onDeleteBox,
   onUpdateBox,
   scanResult,
   flaggedItems = [],
@@ -1100,6 +1108,8 @@ export function BoxCard({
   // stays calm.
   const isDropTarget = useDroppableBox(droppableBoxId);
   const [confirmPackedOpen, setConfirmPackedOpen] = useState(false);
+  const [confirmDeleteBoxOpen, setConfirmDeleteBoxOpen] = useState(false);
+  const deleteBoxTriggerRef = useRef<HTMLButtonElement>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [localStickerUrl, setLocalStickerUrl] = useState<string | null>(null);
   const prefersReducedMotion = useReducedMotion();
@@ -1604,6 +1614,41 @@ export function BoxCard({
                     </Button>
                   </div>
                 )}
+
+                {/* Reopen a packed box — back to "still packing". Not
+                    destructive, so no confirm dialog. */}
+                {isPacked && onReopen && (
+                  <div className={styles.markPackedRow}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className={styles.markPackedButton ?? ""}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onReopen(box.id);
+                      }}
+                    >
+                      Reopen box
+                    </Button>
+                  </div>
+                )}
+
+                {/* Delete — empty, unshipped boxes only. */}
+                {onDeleteBox && !isShipped && items.length === 0 && (
+                  <div className={styles.markPackedRow}>
+                    <Button
+                      ref={deleteBoxTriggerRef}
+                      variant="ghost"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmDeleteBoxOpen(true);
+                      }}
+                    >
+                      Delete box
+                    </Button>
+                  </div>
+                )}
               </div>
             </motion.div>
           )}
@@ -1631,6 +1676,24 @@ export function BoxCard({
         onConfirm={handleConfirmPacked}
         triggerRef={triggerRef}
       />
+
+      {/* Delete empty box confirmation dialog */}
+      {onDeleteBox && (
+        <ConfirmDialog
+          isOpen={confirmDeleteBoxOpen}
+          onClose={() => setConfirmDeleteBoxOpen(false)}
+          title={`Delete ${box.label}?`}
+          description="The box and its labels disappear from packing and the itinerary. This can't be undone."
+          confirmLabel="Delete box"
+          cancelLabel="Cancel"
+          variant="danger"
+          onConfirm={() => {
+            setConfirmDeleteBoxOpen(false);
+            onDeleteBox(box.id);
+          }}
+          triggerRef={deleteBoxTriggerRef}
+        />
+      )}
     </>
   );
 }
