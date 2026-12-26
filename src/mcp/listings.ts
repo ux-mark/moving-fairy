@@ -1,6 +1,7 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { ListingCondition, ListingStatus, ListingVisibility, Verdict } from '@/lib/constants'
 import { buildSlug } from '@/lib/utils'
+import { nextPreviousPrice } from '@/lib/price-drop'
 import { getSettings } from './settings'
 import type { ItemAssessment, Listing } from '@/types/database'
 
@@ -64,6 +65,7 @@ export async function createListing(input: CreateListingInput): Promise<Listing>
   }
 
   const slug = buildSlug(assessment.item_name)
+  const postNumber = await nextPostNumber(supabase, input.user_profile_id)
 
   // Pre-fill condition from the seller's saved default when the caller
   // hasn't supplied one. Owner can still override per-listing in the editor.
@@ -85,6 +87,7 @@ export async function createListing(input: CreateListingInput): Promise<Listing>
       user_profile_id: input.user_profile_id,
       item_assessment_id: input.item_assessment_id,
       slug,
+      post_number: postNumber,
       asking_price: input.asking_price ?? null,
       currency: input.currency ?? 'USD',
       condition: initialCondition,
@@ -101,6 +104,26 @@ export async function createListing(input: CreateListingInput): Promise<Listing>
 
   if (error || !data) throw new Error(error?.message ?? 'Failed to create listing')
   return data as Listing
+}
+
+/**
+ * The seller's next item number: one more than the highest they have used.
+ * Numbers are never reused, so a post already up keeps pointing at the right
+ * item after something sells or is deleted.
+ */
+async function nextPostNumber(
+  supabase: ReturnType<typeof getAdminClient>,
+  userProfileId: string,
+): Promise<number> {
+  const { data } = await supabase
+    .from('listing')
+    .select('post_number')
+    .eq('user_profile_id', userProfileId)
+    .not('post_number', 'is', null)
+    .order('post_number', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  return ((data?.post_number as number | null | undefined) ?? 0) + 1
 }
 
 // ─── Read (owner) ───────────────────────────────────────────────────────────
@@ -154,7 +177,7 @@ export async function getListingsForUserWithItem(userProfileId: string): Promise
 export type PublicListing = Listing & {
   item_assessment: Pick<
     ItemAssessment,
-    'id' | 'item_name' | 'item_description' | 'images' | 'image_url' | 'category' | 'care'
+    'id' | 'item_name' | 'item_description' | 'images' | 'image_url' | 'category' | 'care' | 'biosecurity_category'
   > | null
 }
 
@@ -168,7 +191,7 @@ export async function getListingBySlug(slug: string): Promise<PublicListing | nu
   const { data, error } = await supabase
     .from('listing')
     .select(
-      '*, item_assessment:item_assessment_id (id, item_name, item_description, images, image_url, category, care)',
+      '*, item_assessment:item_assessment_id (id, item_name, item_description, images, image_url, category, care, biosecurity_category)',
     )
     .eq('slug', slug)
     .eq('visibility', ListingVisibility.PUBLIC)
@@ -185,7 +208,7 @@ export async function getPublishedListings(): Promise<PublicListing[]> {
   const { data, error } = await supabase
     .from('listing')
     .select(
-      '*, item_assessment:item_assessment_id (id, item_name, item_description, images, image_url, category, care)',
+      '*, item_assessment:item_assessment_id (id, item_name, item_description, images, image_url, category, care, biosecurity_category)',
     )
     .eq('visibility', ListingVisibility.PUBLIC)
     .in('listing_status', [ListingStatus.PUBLISHED, ListingStatus.RESERVED])
@@ -224,6 +247,18 @@ export async function updateListing(
 
   const patch: Record<string, unknown> = { ...changes, updated_at: new Date().toISOString() }
 
+  // A price change records or forgets the drop, by Sale Fairy's rule.
+  if ('asking_price' in changes) {
+    const current = await getListing(listingId)
+    if (current) {
+      patch.previous_price = nextPreviousPrice(
+        toNumberOrNull(current.asking_price),
+        toNumberOrNull(current.previous_price),
+        toNumberOrNull(changes.asking_price ?? null),
+      )
+    }
+  }
+
   if (changes.listing_status === ListingStatus.PUBLISHED) {
     if (!('visibility' in changes)) {
       patch.visibility = ListingVisibility.PUBLIC
@@ -242,6 +277,13 @@ export async function updateListing(
 
   if (error || !data) throw new Error(error?.message ?? 'Failed to update listing')
   return data as Listing
+}
+
+/** Postgres NUMERIC can arrive as a string; compare prices as numbers. */
+function toNumberOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
 }
 
 /**

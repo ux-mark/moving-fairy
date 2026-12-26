@@ -243,7 +243,11 @@ export interface Listing {
   user_profile_id: string
   item_assessment_id: string
   slug: string
+  /** The seller's own stable item number ("#12"), used in Craigslist and Marketplace posts. */
+  post_number: number | null
   asking_price: number | null
+  /** The highest price before the latest drop; shown as "Was $50". Null when there is no drop. */
+  previous_price: number | null
   currency: string
   condition: ListingCondition | null
   brand: string | null
