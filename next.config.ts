@@ -3,11 +3,13 @@ import type { NextConfig } from "next";
 const lanIp = process.env.LAN_IP;
 
 // Next.js refuses its dev resources (scripts, HMR) to any host not listed here,
-// which leaves the page rendered but never hydrated. moving.thefairies.ie is the
-// owner's tunnel to the dev server; LAN_IP is set by start-dev.sh on the Mac.
-// Dev-only: production builds ignore this setting.
+// which leaves the page rendered but never hydrated. moving.thefairies.ie (the
+// owner app) and sale.thefairies.ie (the public sale page, picked by host in
+// src/proxy.ts) are the owner's tunnel to the dev server on port 3001; LAN_IP is
+// set by start-dev.sh on the Mac. Dev-only: production builds ignore this setting.
 export const allowedDevOrigins = [
   'moving.thefairies.ie',
+  'sale.thefairies.ie',
   ...(lanIp ? [lanIp] : []),
 ];
 
