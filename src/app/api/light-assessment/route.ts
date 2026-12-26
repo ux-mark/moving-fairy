@@ -4,6 +4,7 @@ import { saveItemAssessment, addItemToBox } from '@/mcp'
 import { getAuthenticatedProfile } from '@/lib/auth'
 import { getAnthropicApiKey, refreshAnthropicApiKey } from '@/lib/dev-api-key'
 import { isCliMode, callCli } from '@/lib/claude-cli'
+import { cliModelFor, withModelFallback } from '@/lib/ai/models'
 import { Verdict } from '@/lib/constants'
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -124,14 +125,13 @@ Rules:
 - For voltage_incompatible: only flag if the item is likely single-voltage (120V only) and the arrival country uses 230V.
 - For needs_transformer: flag if the item could work with a transformer but the user does not have one, or note if transformer is available.`
 
-    const model = process.env.MODEL_LIGHT_ASSESSMENT ?? 'claude-haiku-4-5-20251001'
     const userPrompt = `Assess this item for my move: ${item_name.trim()}`
 
     let rawText: string
 
     if (cliMode) {
       // ── CLI mode: use claude subprocess ──
-      rawText = await callCli(userPrompt, systemPrompt, model)
+      rawText = await callCli(userPrompt, systemPrompt, cliModelFor('light-assessment'))
     } else {
       // ── SDK mode: direct Anthropic API ──
       const callAnthropic = async (key: string) => {
@@ -139,12 +139,12 @@ Rules:
           ? new Anthropic({ authToken: key })
           : new Anthropic({ apiKey: key })
 
-        return client.messages.create({
+        return withModelFallback('light-assessment', client, (model) => client.messages.create({
           model,
-          max_tokens: 512,
+          max_tokens: 2048,
           system: systemPrompt,
           messages: [{ role: 'user', content: userPrompt }],
-        })
+        }))
       }
 
       let response: Anthropic.Messages.Message

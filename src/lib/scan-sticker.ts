@@ -22,9 +22,10 @@ import {
 } from '@/mcp'
 import { BoxScanStatus, ItemSource, ProcessingStatus, Verdict } from '@/lib/constants'
 import { callCli } from '@/lib/claude-cli'
+import { withModelFallback } from '@/lib/ai/models'
 import {
   createAnthropicClient,
-  getAislingModel,
+  getAislingCliModel,
   getExecutorMode,
   withSdk401Retry,
 } from '@/lib/ai/executor'
@@ -140,15 +141,13 @@ async function extractItemNamesViaSdk(
   imageUrl: string,
   profile: UserProfile
 ): Promise<Array<string | null>> {
-  const model = getAislingModel()
-
   return withSdk401Retry(profile, 'scan-sticker', async (apiKey) => {
     const client = await createAnthropicClient(apiKey)
     const { base64, mediaType } = await fetchImageAsBase64(imageUrl)
 
-    const response = await client.messages.create({
+    const response = await withModelFallback('aisling', client, (model) => client.messages.create({
       model,
-      max_tokens: 1024,
+      max_tokens: 4096,
       system: STICKER_SYSTEM_PROMPT,
       messages: [
         {
@@ -165,7 +164,7 @@ async function extractItemNamesViaSdk(
           ],
         },
       ],
-    })
+    }))
 
     for (const block of response.content) {
       if (block.type === 'text') {
@@ -177,7 +176,7 @@ async function extractItemNamesViaSdk(
 }
 
 async function extractItemNamesViaCli(imageUrl: string): Promise<Array<string | null>> {
-  const model = getAislingModel()
+  const model = getAislingCliModel()
 
   // Download the sticker image to a temp file so the CLI's Read tool can view it.
   // imageUrl may be a relative storage path — resolve it to a full URL first

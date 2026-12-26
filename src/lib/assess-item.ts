@@ -1,4 +1,4 @@
-import { addCategory, getItemAssessments, getSettings, updateItemAssessment } from '@/mcp'
+import { addCategory, getItemAssessment, getItemAssessments, getSettings, updateItemAssessment } from '@/mcp'
 import { getUserProfile } from '@/mcp'
 import {
   BiosecurityCategory,
@@ -9,7 +9,7 @@ import {
 import { composeAssessmentPrompt, composeInventoryDigest } from '@/lib/aisling-prompt'
 import { buildToolInstructions, callCli } from '@/lib/claude-cli'
 import {
-  getAislingModel,
+  getAislingCliModel,
   getExecutorMode,
   withSdk401Retry,
   createAnthropicClient,
@@ -19,6 +19,7 @@ import {
   downloadImageToTmp,
   fetchSdkImageBlock,
 } from '@/lib/ai/image-attachment'
+import { withModelFallback } from '@/lib/ai/models'
 import { RENDER_ASSESSMENT_CARD_TOOL, type AssessmentCardInput } from '@/lib/ai/tools'
 import type { UserProfile } from '@/types/database'
 
@@ -64,21 +65,20 @@ function extractAssessmentCardFromCli(
 async function callSdkWithRetry(
   systemPrompt: string,
   userContent: unknown[],
-  profile: UserProfile,
-  model: string
+  profile: UserProfile
 ): Promise<AssessmentCardInput | null> {
   return withSdk401Retry(profile, 'assess-item', async (apiKey) => {
     const client = await createAnthropicClient(apiKey)
 
-    const response = await client.messages.create({
+    const response = await withModelFallback('aisling', client, (model) => client.messages.create({
       model,
-      max_tokens: 4096,
+      max_tokens: 8192,
       system: systemPrompt,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       tools: [RENDER_ASSESSMENT_CARD_TOOL as any],
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       messages: [{ role: 'user', content: userContent as any }],
-    })
+    }))
 
     // Find the render_assessment_card tool_use block
     for (const block of response.content) {
@@ -92,6 +92,46 @@ async function callSdkWithRetry(
 
     return null
   })
+}
+
+// ─── Owner's own edits ────────────────────────────────────────────────────────
+
+export interface AssessItemOptions {
+  /**
+   * The owner changed the verdict or name by hand. Keep their verdict, name,
+   * description, category and biosecurity; rewrite only the advice, costs,
+   * voltage and confidence so nothing behind the decision contradicts it.
+   */
+  refreshAdviceOnly?: boolean
+}
+
+/** The note added to the assessment prompt when refreshing after an owner edit. */
+export function composeOwnerDecisionNote(itemName: string, verdict: string | null): string {
+  const lines = [
+    '',
+    '',
+    `The owner has named this item "${itemName}"${verdict ? ` and decided its verdict is ${verdict}` : ''}. ` +
+      'That is their decision and it is final: describe the item by that name' +
+      (verdict ? `, and your verdict MUST be ${verdict}` : '') +
+      '. Write the rationale and the next step for that decision — never argue for a different verdict. ' +
+      'Give ship and replacement costs only where they apply to it.',
+  ]
+  return lines.join('\n')
+}
+
+/**
+ * True when an owner's edit changed the verdict or name but left the advice
+ * as it was, so the advice may now contradict the item.
+ */
+export function ownerEditLeavesAdviceStale(
+  before: { verdict: string | null; item_name: string; advice_text: string | null; processing_status: string },
+  after: { verdict: string | null; item_name: string; advice_text: string | null }
+): boolean {
+  if (before.processing_status !== ProcessingStatus.COMPLETED) return false
+  if ((after.advice_text ?? '') !== (before.advice_text ?? '')) return false
+  const verdictChanged = after.verdict !== before.verdict
+  const nameChanged = after.item_name.trim() !== before.item_name.trim()
+  return verdictChanged || nameChanged
 }
 
 // ─── Main assessItem function ─────────────────────────────────────────────────
@@ -109,7 +149,12 @@ async function callSdkWithRetry(
  *   Read tool (vision-capable) to view it. No API key needed.
  * - SDK mode (prod + FORCE_SDK): calls the Anthropic SDK directly.
  */
-export async function assessItem(itemId: string, profileId: string): Promise<void> {
+export async function assessItem(
+  itemId: string,
+  profileId: string,
+  options: AssessItemOptions = {}
+): Promise<void> {
+  const refresh = options.refreshAdviceOnly === true
   try {
     // 1. Fetch item and verify it belongs to this profile
     const items = await getItemAssessments(profileId)
@@ -126,8 +171,6 @@ export async function assessItem(itemId: string, profileId: string): Promise<voi
       await updateItemAssessment(itemId, { processing_status: ProcessingStatus.FAILED }, profileId)
       return
     }
-
-    const model = getAislingModel()
 
     const hasImage = Boolean(item.image_url)
     const itemHasTextName =
@@ -156,6 +199,10 @@ export async function assessItem(itemId: string, profileId: string): Promise<voi
     const inventoryDigest = composeInventoryDigest(items.filter((a) => a.id !== itemId))
     const systemPrompt = composeAssessmentPrompt(profile, inventoryDigest)
 
+    // When refreshing after the owner's own edit, the verdict and name are
+    // theirs: Aisling rewrites what sits behind them to fit.
+    const ownerNote = refresh ? composeOwnerDecisionNote(item.item_name, item.verdict) : ''
+
     let card: AssessmentCardInput | null = null
 
     if (useSdk) {
@@ -180,12 +227,12 @@ export async function assessItem(itemId: string, profileId: string): Promise<voi
         if (item.item_description) {
           textPrompt += `\n\n${item.item_description}`
         }
-        userContent.push({ type: 'text', text: textPrompt })
+        userContent.push({ type: 'text', text: textPrompt + ownerNote })
       } else if (userContent.length > 0) {
         // Image-only — ask Aisling to identify and assess
         userContent.push({
           type: 'text',
-          text: 'Identify the item in this photo and assess it.',
+          text: 'Identify the item in this photo and assess it.' + ownerNote,
         })
       } else {
         // No image, no text name — nothing to assess
@@ -200,7 +247,7 @@ export async function assessItem(itemId: string, profileId: string): Promise<voi
         return
       }
 
-      card = await callSdkWithRetry(systemPrompt, userContent, profile, model)
+      card = await callSdkWithRetry(systemPrompt, userContent, profile)
     } else {
       // ── CLI path (dev) ─────────────────────────────────────────────────────
       // The CLI subprocess uses the developer's Claude subscription — no API key.
@@ -257,8 +304,9 @@ export async function assessItem(itemId: string, profileId: string): Promise<voi
         return
       }
 
+      userPrompt += ownerNote
       const cliOptions = imageTmpPath ? { addDirs: ['/tmp'] } : undefined
-      const responseText = await callCli(userPrompt, fullSystemPrompt, model, cliOptions)
+      const responseText = await callCli(userPrompt, fullSystemPrompt, getAislingCliModel(), cliOptions)
       card = extractAssessmentCardFromCli(responseText)
 
       // Clean up temp image file
@@ -293,6 +341,40 @@ export async function assessItem(itemId: string, profileId: string): Promise<voi
         card.biosecurity_category && validCategories.includes(card.biosecurity_category)
           ? (card.biosecurity_category as BiosecurityCategory)
           : null
+
+      if (refresh) {
+        // Only what sits behind the owner's decision is rewritten. Name,
+        // description, verdict, category and biosecurity stay as they are.
+        // If the owner edited the item again while this ran, their newer
+        // edit wins (and brings its own refresh if it needs one).
+        const latest = await getItemAssessment(itemId, profileId)
+        if (
+          !latest ||
+          latest.verdict !== item.verdict ||
+          latest.item_name !== item.item_name ||
+          (latest.advice_text ?? '') !== (item.advice_text ?? '')
+        ) {
+          console.log(`[assess-item] Item ${itemId} changed during the advice refresh; refresh discarded`)
+          return
+        }
+        await updateItemAssessment(
+          itemId,
+          {
+            advice_text: adviceText,
+            confidence: card.confidence ?? null,
+            needs_clarification: (card.confidence ?? 100) < 60,
+            voltage_compatible: card.voltage_compatible ?? null,
+            needs_transformer: card.needs_transformer ?? null,
+            estimated_ship_cost: card.estimated_ship_cost_usd ?? null,
+            currency: card.currency ?? null,
+            estimated_replace_cost: card.estimated_replace_cost_usd ?? null,
+            replace_currency: card.replace_currency ?? null,
+          },
+          profileId
+        )
+        console.log(`[assess-item] Refreshed advice for item ${itemId} to fit the owner's verdict ${item.verdict}`)
+        return
+      }
 
       const normalisedCategory = card.category?.trim() ? card.category.trim() : null
 
@@ -352,6 +434,9 @@ export async function assessItem(itemId: string, profileId: string): Promise<voi
       console.log(
         `[assess-item] Completed item ${itemId}: verdict=${verdict}, confidence=${card.confidence}`
       )
+    } else if (refresh) {
+      // Leave the item exactly as the owner left it.
+      console.warn(`[assess-item] Advice refresh for item ${itemId} returned no card; item left unchanged`)
     } else {
       // LLM responded but did not call render_assessment_card
       console.warn(
@@ -372,6 +457,8 @@ export async function assessItem(itemId: string, profileId: string): Promise<voi
     }
   } catch (err) {
     console.error(`[assess-item] Unexpected error for item ${itemId}:`, err)
+    // A failed refresh leaves the owner's item as it was, not marked failed.
+    if (refresh) return
     try {
       await updateItemAssessment(itemId, { processing_status: ProcessingStatus.FAILED }, profileId)
     } catch (updateErr) {

@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { deleteItemAssessment, getItemAssessment, updateItemAssessment, appendItemEditSystemMessages } from '@/mcp'
 import { getAuthenticatedProfile } from '@/lib/auth'
+import { assessItem, ownerEditLeavesAdviceStale } from '@/lib/assess-item'
 import type { BiosecurityCategory, BiosecurityFlag, Verdict } from '@/lib/constants'
 import { BiosecurityCategory as BiosecurityCategoryEnum, BiosecurityFlag as BiosecurityFlagEnum, ProcessingStatus } from '@/lib/constants'
 import type { PlantCare } from '@/types/database'
@@ -289,6 +290,13 @@ export async function PATCH(
     // This runs after the response data is ready so it doesn't block the reply.
     if (before) {
       void appendItemEditSystemMessages(id, profile.id, before, item)
+
+      // The owner changed the verdict or name but not the advice: have
+      // Aisling rewrite the advice and costs behind it to fit, keeping the
+      // owner's verdict and name. Background, best effort.
+      if (ownerEditLeavesAdviceStale(before, item)) {
+        void assessItem(id, profile.id, { refreshAdviceOnly: true })
+      }
     }
 
     return Response.json(item)

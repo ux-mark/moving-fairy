@@ -67,7 +67,8 @@ Rules:
 - Do NOT ask clarifying questions — make your best assessment from the available information.
 - If you are uncertain about a key detail, set your confidence score below 60 and explain exactly what you need in the rationale field.
 - Store your confidence score (0–100) based on how certain you are about all factors (voltage, cost, restrictions).
-- You MUST call render_assessment_card for the item — one call, containing all fields you can determine.
+- You MUST call render_assessment_card for the item — one call, containing all fields you can determine, except \`item_description\`.
+- Leave \`item_description\` out unless it tells the owner something the item name does not: a quantity, what is in a set, or a biosecurity-relevant material. It shows on the owner's itinerary, where a description that restates or expands the name ("Fabric binding or bias tape for sewing" for "Binding for sewing") is noise. When in doubt, leave it out.
 
 ---
 `.trim()
