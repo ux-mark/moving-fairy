@@ -20,6 +20,7 @@ export const buyerCopy = {
   photoCountSingular: '1 photo',
   photoCountPluralSuffix: 'photos',
   soldRibbon: 'Sold',
+  wasPrice: 'Was',
   reservedBadge: 'Reserved',
   conditionLabels: {
     excellent: 'Excellent',
@@ -27,6 +28,12 @@ export const buyerCopy = {
     good: 'Good',
     fair: 'Fair',
   } as const,
+
+  // Plants / Household & gear tabs
+  domainNavLabel: 'Browse collections',
+  domainShort: { plants: 'Plants', household: 'Household' },
+  domainLong: { plants: 'Plants', household: 'Household & gear' },
+  domainAll: { plants: 'All plants', household: 'All items' },
 
   // Detail page
   unavailableLabel: 'No longer available',

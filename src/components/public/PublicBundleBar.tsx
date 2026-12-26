@@ -16,6 +16,8 @@ type Props = {
   listings: PublicListing[]
   discountTiers: DiscountTier[]
   contactEmail?: string | null
+  /** True when the Plants / Household tabs are docked at the bottom on a phone. */
+  aboveDock?: boolean
 }
 
 function nextTierNudge(itemCount: number, tiers: DiscountTier[]): string | null {
@@ -33,7 +35,7 @@ function nextTierNudge(itemCount: number, tiers: DiscountTier[]): string | null 
   return buyerCopy.nextTierNudge(more, next.percent)
 }
 
-export function PublicBundleBar({ listings, discountTiers, contactEmail }: Props) {
+export function PublicBundleBar({ listings, discountTiers, contactEmail, aboveDock = false }: Props) {
   const { ids, clear, hydrated } = usePublicBundle()
   const [formOpen, setFormOpen] = useState(false)
 
@@ -54,7 +56,7 @@ export function PublicBundleBar({ listings, discountTiers, contactEmail }: Props
 
   return (
     <>
-      <div className={styles.bar} role="region" aria-label="Bundle summary">
+      <div className={aboveDock ? `${styles.bar} ${styles.barAboveDock}` : styles.bar} role="region" aria-label="Bundle summary">
         <div className={styles.left}>
           <ShoppingBag size={18} aria-hidden />
           <div className={styles.counts}>

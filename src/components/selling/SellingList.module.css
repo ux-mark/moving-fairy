@@ -433,3 +433,35 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Secondary to New listing: the Craigslist and Marketplace posts. */
+.postsLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-default, #e5e7eb);
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-bg-card, #fff);
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.postsLink:hover {
+  background: var(--color-bg-panel, #f9fafb);
+}
+
+.postsLink:focus-visible {
+  outline: 2px solid var(--color-primary, #16a34a);
+  outline-offset: 2px;
+}

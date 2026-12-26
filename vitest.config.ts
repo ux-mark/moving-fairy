@@ -15,6 +15,9 @@ export default defineConfig({
     },
   },
   resolve: {
+    // The design system resolves React from its own package folder; one copy
+    // for the whole test run, or its hooks see a null dispatcher.
+    dedupe: ['react', 'react-dom'],
     alias: {
       '@': resolve(__dirname, './src'),
       '@thefairies/design-system/components': resolve(

@@ -38,6 +38,8 @@ interface SourceItem {
   id: string
   name: string
   price?: number
+  /** Price before the latest drop (Sale Fairy's admin stamps it). */
+  priceWas?: number
   category?: string
   kind?: string
   image?: string
@@ -279,6 +281,7 @@ interface PlannedItem {
   included: string | null
   details: string | null
   askingPrice: number | null
+  previousPrice: number | null
   bio: ReturnType<typeof inferBiosecurity>
 }
 
@@ -320,6 +323,12 @@ function planItem(item: SourceItem, sourceDir: string): PlannedItem | null {
     included: item.included ?? null,
     details: detailsParts.length > 0 ? detailsParts.join('\n\n') : null,
     askingPrice: typeof item.price === 'number' && item.price > 0 ? item.price : null,
+    previousPrice:
+      typeof item.priceWas === 'number' &&
+      typeof item.price === 'number' &&
+      item.priceWas > item.price
+        ? item.priceWas
+        : null,
     bio: inferBiosecurity(item),
   }
 }
@@ -336,7 +345,7 @@ async function importItem(
   const stem = plan.slug.replace(/-[a-f0-9]{4}$/i, '')
   const { data: existingRows, error: existErr } = await supabase
     .from('listing')
-    .select('id, slug')
+    .select('id, slug, previous_price')
     .eq('user_profile_id', userProfileId)
     .ilike('slug', `${stem}-%`)
   if (existErr) {
@@ -345,6 +354,21 @@ async function importItem(
   }
   if (existingRows && existingRows.length > 0) {
     console.log(`  skipped: "${plan.title}" — existing slug ${existingRows[0]?.slug}`)
+    // Carry a Sale Fairy price drop onto a listing imported before
+    // previous_price existed.
+    const existing = existingRows[0]
+    if (plan.previousPrice !== null && existing && existing.previous_price === null) {
+      if (dryRun) {
+        console.log(`  [dry-run] would set previous_price ${plan.previousPrice}`)
+      } else {
+        const { error: dropErr } = await supabase
+          .from('listing')
+          .update({ previous_price: plan.previousPrice })
+          .eq('id', existing.id)
+        if (dropErr) console.error(`  error: price drop not carried:`, dropErr.message)
+        else console.log(`  carried price drop: was ${plan.previousPrice}`)
+      }
+    }
     return 'skipped'
   }
 
@@ -418,11 +442,23 @@ async function importItem(
     return 'error'
   }
 
+  const { data: lastNumbered } = await supabase
+    .from('listing')
+    .select('post_number')
+    .eq('user_profile_id', userProfileId)
+    .not('post_number', 'is', null)
+    .order('post_number', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  const postNumber = ((lastNumbered?.post_number as number | null | undefined) ?? 0) + 1
+
   const { error: listErr } = await supabase.from('listing').insert({
     user_profile_id: userProfileId,
     item_assessment_id: assessment.id,
     slug: plan.slug,
+    post_number: postNumber,
     asking_price: plan.askingPrice,
+    previous_price: plan.previousPrice,
     currency: 'USD',
     condition: plan.condition,
     brand: plan.brand,
