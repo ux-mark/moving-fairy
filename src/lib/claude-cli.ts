@@ -110,23 +110,31 @@ export async function runCliAgentLoop(
   const toolInstructions = buildToolInstructions(tools)
   const fullSystemPrompt = toolInstructions + '\n\n' + systemPrompt
 
-  // Build initial prompt from message history
-  let prompt = buildCliPrompt(messages)
+  // Each CLI invocation is a fresh process with no memory, so every round is
+  // sent the whole conversation: the history, then everything the assistant
+  // has said this turn (tool calls included), then the tool results. A round
+  // sent only the tool results invents a reply about some other item, which
+  // is what filled the chats with paragraphs about the wrong thing.
+  const historyPrompt = buildCliPrompt(messages)
+  let turnSoFar = ''
+  let prompt = historyPrompt
 
   for (let round = 0; round < 10; round++) {
     const cmd = buildCliArgs(fullSystemPrompt, model, extraAllowedTools, addDirs)
 
-    // Stream text deltas to the client as they arrive, while also
-    // collecting the full response text for tool call extraction.
-    // Only stream text on the first round — subsequent rounds are separate
-    // CLI invocations without conversational context of what was already said,
-    // so their text tends to be redundant or contradictory.
+    // Stream every round's displayable text, and keep exactly what was
+    // streamed: what is saved to the conversation is what the user saw.
+    let roundStarted = false
     const responseText = await spawnCliStreaming(cmd, prompt, (chunk) => {
-      fullAssistantText += chunk
-      if (round === 0) {
-        safeEnqueue(`data: ${JSON.stringify(chunk)}\n\n`)
+      let text = chunk
+      if (!roundStarted && round > 0 && fullAssistantText.trim()) {
+        text = '\n\n' + text.replace(/^\s+/, '')
       }
+      roundStarted = true
+      fullAssistantText += text
+      safeEnqueue(`data: ${JSON.stringify(text)}\n\n`)
     })
+    turnSoFar += (turnSoFar ? '\n\n' : '') + responseText
 
     // Check for tool calls in the full response (they appear as <tool_call> XML)
     const toolCalls = extractToolCalls(responseText)
@@ -178,11 +186,19 @@ export async function runCliAgentLoop(
     // Clear tool_status now that execution is done
     safeEnqueue(`data: ${JSON.stringify({ __type: 'tool_status', message: null })}\n\n`)
 
-    // Build next prompt with tool results
-    prompt = buildToolResultPrompt(toolResults)
+    // Build next prompt: the conversation, this turn so far, the results
+    prompt = buildFollowUpPrompt(historyPrompt, turnSoFar, toolResults)
   }
 
-  return fullAssistantText
+  return tidyReply(fullAssistantText)
+}
+
+/**
+ * Tidy a reply for display and storage: stripped tool calls leave runs of
+ * blank lines behind, and the reply should not start or end with space.
+ */
+export function tidyReply(text: string): string {
+  return text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
 }
 
 // ─── Internal helpers ────────────────────────────────────────────────────────
@@ -424,7 +440,14 @@ function spawnCliStreaming(
         return
       }
 
-      if (eventType === 'content_block_delta') {
+      if (eventType === 'content_block_start') {
+        // A new text block (e.g. after the CLI's own Read of the photo) would
+        // otherwise run straight on from the last: "properly.You're right".
+        const block = event.content_block as Record<string, unknown> | undefined
+        if (block?.type === 'text' && fullText && !/\s$/.test(fullText)) {
+          processTextDelta('\n\n')
+        }
+      } else if (eventType === 'content_block_delta') {
         const delta = event.delta as Record<string, unknown> | undefined
         if (delta?.type === 'text_delta') {
           processTextDelta(delta.text as string)
@@ -767,17 +790,34 @@ function extractBracketToolCalls(responseText: string): ToolCall[] {
 
 
 /**
- * Build a prompt containing tool execution results for the next CLI call.
+ * Build the prompt for the round after tool calls: the whole conversation,
+ * the assistant's turn so far (as the user saw it, plus its tool calls), and
+ * the results. The user has already read the turn so far, so the model is
+ * asked to add only what the results change.
  */
-function buildToolResultPrompt(
+export function buildFollowUpPrompt(
+  historyPrompt: string,
+  turnSoFar: string,
   toolResults: Array<{ tool: string; result: unknown }>
 ): string {
-  const parts = ['Here are the results of the tool calls you requested:\n']
+  const parts = [
+    historyPrompt,
+    '',
+    `[ASSISTANT]: ${turnSoFar}`,
+    '',
+    '[TOOL RESULTS]:',
+  ]
   for (const tr of toolResults) {
     parts.push(`Tool: ${tr.tool}`)
     parts.push(`Result: ${JSON.stringify(tr.result)}`)
     parts.push('')
   }
-  parts.push('Please continue based on these results.')
+  parts.push(
+    'The user has already read your reply above; you are continuing that same reply, about the same item. ' +
+      'Do not repeat it, summarise it or start a new one. ' +
+      'If every result is ok and saved what you said, output nothing at all. ' +
+      'If a result failed, or saved less than you told the user, say so in one or two sentences and what you will do. ' +
+      'Make further tool calls only if a result shows one is needed.'
+  )
   return parts.join('\n')
 }

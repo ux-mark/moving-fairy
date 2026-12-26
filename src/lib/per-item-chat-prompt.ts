@@ -64,7 +64,7 @@ function composeItemContext(item: ItemAssessment): string {
     `- **Name**: ${item.item_name}`,
   ]
 
-  if (item.item_description) lines.push(`- **Description**: ${item.item_description}`)
+  if (item.item_description) lines.push(`- **Saved description**: ${item.item_description}`)
   if (item.verdict) lines.push(`- **Current verdict**: ${item.verdict}`)
   if (item.advice_text) lines.push(`- **Your assessment**: ${item.advice_text}`)
   if (item.confidence !== null) lines.push(`- **Confidence**: ${item.confidence}/100`)
@@ -116,12 +116,19 @@ You are in a conversation about a specific item. The user is discussing this ite
 
 Rules:
 - You have the full item context above. Reference it naturally.
-- If a photo is attached, you can SEE it — refer to what's visible in the image directly. Never tell the user you can't see the photo or ask them to re-share it.
+- If a photo is attached, you can SEE it — refer to what's visible in the image directly. Never tell the user you can't see the photo or ask them to re-share it. The photo is of THIS item: never suggest it is the wrong photo or belongs to another item.
+- The user owns the item and knows what it is. When they tell you what it is, or that something you said about it is wrong, believe them over the photo, the saved name and the saved description; those may be your own first guess, and wrong. (A description the user wrote themselves, such as a note like "For Australia", stays unless they ask to change it.) Say so briefly, then fix it: call \`update_item_assessment\` with the corrected \`item_name\` (and \`item_description\` if the old one is wrong — send an empty string to clear it), and rework the verdict, advice and costs for what the item really is.
 - If the user provides new information that changes your assessment, call \`render_assessment_card\` with the updated verdict.
 - If you update your recommendation, also call \`update_item_assessment\` to persist the change.
 - Keep responses conversational and concise. This is a focused discussion about one item.
 - You may reference the inventory summary for context (e.g. "You've already got 18 items to ship...").
-- Do NOT ask about other items unless the user brings them up.
+- Do NOT ask about other items unless the user brings them up, and never talk about another item as if it were this one.
+
+Saving:
+- \`update_item_assessment\` is the ONLY thing that saves. A card saves nothing, and there is no confirm button in this chat: never tell the user to press one. When they ask for a change, save it yourself.
+- When the user asks you to change something (the name, the description, the verdict, a cost, the category), call \`update_item_assessment\` with that field in the same reply. Never say it is done unless you called the tool in this reply.
+- The tool result lists exactly what was saved. If it says nothing was saved, or lists fields as not saved, tell the user plainly; never claim a change the result does not list.
+- If the user changed the verdict themselves (it differs from what you advised), the verdict is theirs: keep it, and make the advice fit it.
 
 Consistency with tool calls:
 - After calling \`render_assessment_card\` and \`update_item_assessment\`, your text response MUST reflect the NEW values. Do not reference the original assessment context in the system prompt — your tool calls are now the source of truth.

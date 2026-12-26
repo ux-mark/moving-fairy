@@ -7,9 +7,11 @@ import {
   appendConversationMessage,
   getItemAssessment,
   updateItemAssessment,
+  getSettings,
+  addCategory,
 } from '@/mcp'
 import { composePerItemChatPrompt } from '@/lib/per-item-chat-prompt'
-import { isCliMode, runCliAgentLoop } from '@/lib/claude-cli'
+import { isCliMode, runCliAgentLoop, tidyReply } from '@/lib/claude-cli'
 import { refreshAnthropicApiKey } from '@/lib/dev-api-key'
 import {
   createAnthropicClient,
@@ -21,7 +23,7 @@ import {
   buildImageAttachment,
   type ImageAttachment,
 } from '@/lib/ai/image-attachment'
-import { CHAT_TOOLS } from '@/lib/ai/tools'
+import { CHAT_TOOLS, mapChatItemUpdate } from '@/lib/ai/tools'
 
 // ─── Route handler ────────────────────────────────────────────────────────────
 
@@ -114,22 +116,24 @@ export async function POST(
     }
   }
 
-  // For CLI mode, augment the first user message with a Read instruction so
-  // Aisling actually pulls the image into context before replying.
+  // For CLI mode, put the Read instruction on the LATEST user message. Each
+  // CLI run starts with nothing in view, so the photo has to be read on every
+  // turn; an instruction buried on the first message of a long chat was being
+  // skipped, and Aisling answered from the saved description instead.
   if (imageAttachment?.kind === 'cli' && llmMessages.length > 0) {
-    const firstUserIdx = llmMessages.findIndex((m) => m.role === 'user')
-    if (firstUserIdx >= 0) {
-      const original = llmMessages[firstUserIdx]
+    const lastUserIdx = llmMessages.map((m) => m.role).lastIndexOf('user')
+    if (lastUserIdx >= 0) {
+      const original = llmMessages[lastUserIdx]
       llmMessages = [
-        ...llmMessages.slice(0, firstUserIdx),
+        ...llmMessages.slice(0, lastUserIdx),
         {
           role: 'user',
           content:
             `[The photo of this item is at ${imageAttachment.tmpPath}. ` +
-            `Use the Read tool to view it before responding — you can see it directly.]\n\n` +
+            `Use the Read tool to look at it before you reply.]\n\n` +
             (original?.content ?? ''),
         },
-        ...llmMessages.slice(firstUserIdx + 1),
+        ...llmMessages.slice(lastUserIdx + 1),
       ]
     }
   }
@@ -147,23 +151,46 @@ export async function POST(
 
     if (name === 'update_item_assessment') {
       try {
-        const changes: Record<string, unknown> = {}
-        if (input.verdict) changes.verdict = input.verdict
-        if (input.advice_text) changes.advice_text = input.advice_text
-        if (input.confidence !== undefined) changes.confidence = input.confidence
-        if (input.voltage_compatible !== undefined) changes.voltage_compatible = input.voltage_compatible
-        if (input.needs_transformer !== undefined) changes.needs_transformer = input.needs_transformer
-        if (input.estimated_ship_cost !== undefined) changes.estimated_ship_cost = input.estimated_ship_cost
-        if (input.currency) changes.currency = input.currency
-        if (input.estimated_replace_cost !== undefined) changes.estimated_replace_cost = input.estimated_replace_cost
-        if (input.replace_currency) changes.replace_currency = input.replace_currency
+        const { changes, rejected } = mapChatItemUpdate(input)
+        const saved = Object.keys(changes)
+
+        // Nothing usable: say so plainly, so Aisling cannot tell the owner
+        // a change was made when it was not.
+        if (saved.length === 0) {
+          return JSON.stringify({
+            ok: false,
+            saved: [],
+            rejected,
+            error: 'Nothing was saved. Tell the owner it was not saved, and why.',
+          })
+        }
 
         await updateItemAssessment(
           itemId,
-          changes as Parameters<typeof updateItemAssessment>[1],
+          {
+            ...changes,
+            ...(changes.confidence !== undefined ? { needs_clarification: changes.confidence < 60 } : {}),
+          },
           profile.id
         )
-        return JSON.stringify({ ok: true, updated: true })
+
+        if (changes.category) {
+          try {
+            const settings = await getSettings(profile.id)
+            const existing = settings.categories ?? []
+            if (!existing.some((c) => c.toLowerCase() === changes.category!.toLowerCase())) {
+              await addCategory(profile.id, changes.category)
+            }
+          } catch (mergeErr) {
+            console.warn('[per-item-chat] Could not merge category into seller settings:', mergeErr)
+          }
+        }
+
+        return JSON.stringify({
+          ok: true,
+          saved: changes,
+          ...(Object.keys(rejected).length > 0 ? { not_saved: rejected } : {}),
+        })
       } catch (err) {
         return JSON.stringify({
           ok: false,
@@ -279,9 +306,13 @@ export async function POST(
 
             for (const block of response.content) {
               if (block.type === 'text') {
-                fullAssistantText += block.text
+                const text =
+                  fullAssistantText.trim() && !/\s$/.test(fullAssistantText)
+                    ? '\n\n' + block.text
+                    : block.text
+                fullAssistantText += text
                 controller.enqueue(
-                  encoder.encode(`data: ${JSON.stringify(block.text)}\n\n`)
+                  encoder.encode(`data: ${JSON.stringify(text)}\n\n`)
                 )
               } else if (block.type === 'tool_use') {
                 hasToolUse = true
@@ -354,8 +385,9 @@ export async function POST(
         }
 
         // Only persist if the client is still connected
-        if (!signal.aborted && fullAssistantText.trim()) {
-          await appendConversationMessage(conversation.id, 'assistant', fullAssistantText)
+        const reply = tidyReply(fullAssistantText)
+        if (!signal.aborted && reply) {
+          await appendConversationMessage(conversation.id, 'assistant', reply)
         }
 
         if (!signal.aborted) {
