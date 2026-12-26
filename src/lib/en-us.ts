@@ -48,8 +48,14 @@ function preserveCase(match: string, replacement: string): string {
   return replacement
 }
 
-const UNIT_RE =
-  /(?<![A-Za-z\d])(\d+(?:\.\d+)?)\s*(metres?|meters?|centimetres?|centimeters?|millimetres?|millimeters?|kg|kilograms?|grams?|litres?|liters?|millilitres?|milliliters?|cm|mm|m|g|l|ml)\b/gi
+// A number that is part of a model code ("ES-30M", "XC8.0", "M18") is left
+// alone: nothing attached before it, and abbreviations only in lower case.
+const NOT_IN_CODE = String.raw`(?<![A-Za-z\d\-./])`
+const UNIT_WORD_RE = new RegExp(
+  `${NOT_IN_CODE}(\\d+(?:\\.\\d+)?)\\s*(metres?|meters?|centimetres?|centimeters?|millimetres?|millimeters?|kilograms?|grams?|litres?|liters?|millilitres?|milliliters?)\\b`,
+  'gi',
+)
+const UNIT_ABBR_RE = new RegExp(`${NOT_IN_CODE}(\\d+(?:\\.\\d+)?)\\s*(kg|cm|mm|ml|m|g|l)\\b`, 'g')
 
 function round(value: number, places: number): number {
   const f = 10 ** places
@@ -78,12 +84,13 @@ export function enUs(text: string): string {
     const pattern = new RegExp(`\\b${irish}\\b`, 'gi')
     out = out.replace(pattern, (m) => preserveCase(m, american))
   }
-  out = out.replace(UNIT_RE, (whole, num: string, unit: string) => {
+  const toImperial = (whole: string, num: string, unit: string) => {
     const value = Number(num)
     if (!Number.isFinite(value)) return whole
     const converted = convertUnit(value, unit)
     if (!converted) return whole
     return `${converted[0]} ${converted[1]}`
-  })
+  }
+  out = out.replace(UNIT_WORD_RE, toImperial).replace(UNIT_ABBR_RE, toImperial)
   return out
 }

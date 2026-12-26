@@ -150,7 +150,10 @@ export function PublicCollection({ listings, discountTiers, contactEmail }: Prop
   }, [domainListings, activeCategory])
 
   const activeListing = selectedSlug ? bySlug.get(selectedSlug) ?? null : null
-  const showChipRail = categories.length > 0
+  // A single category that holds everything in view would only repeat "All".
+  const showChipRail =
+    categories.length > 1 ||
+    (categories.length === 1 && (categories[0]?.count ?? 0) < domainListings.length)
   const filteredEmpty = activeCategory !== null && filteredListings.length === 0
 
   return (

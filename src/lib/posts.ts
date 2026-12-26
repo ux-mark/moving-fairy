@@ -210,7 +210,7 @@ function plantLine(item: PostItem): string {
 
 function bundleBody(label: string, items: PostItem[], settings: PostSettings): string {
   const intro =
-    `Selling my ${label} collection: ${items.length} plants, all healthy. ` +
+    `Selling my ${label.trim().toLowerCase() === 'plants' ? 'plant' : label} collection: ${items.length} plants, all healthy. ` +
     'Item numbers below match the photos in the listing.'
   return join([
     intro,
