@@ -309,6 +309,7 @@ What you can do now: get ready-to-paste Craigslist posts and a Facebook Marketpl
 - Lowering a price shows "Was $50 → now $40" in the posts, and "Was $50" next to the price on the sale site. Raising the price clears it.
 - Post text and photo text are in American English, with metric sizes in feet and inches. Your own screens stay in Irish English.
 - On the sale site, buyers now see two tabs, Plants and Household & gear, whenever you have both. On a phone the tabs sit at the bottom of the screen.
+- The sale site at sale.thefairies.ie is now served by Moving Fairy itself, so buyers see your listings as you publish them, and its tabs, bundle bar and enquiry form work there.
 
 ---
 
