@@ -288,6 +288,27 @@ What you can do now: From a shipment on your itinerary you download a printable 
 - Boxes: a packed box now has **Reopen box**, which puts it back to packing when you find something late. An empty box that has not shipped has **Delete box**, which asks you to confirm first. A box with anything in it, or one already shipped, cannot be deleted.
 - You can give several rooms the same room code (for example, all the bedrooms under one code). Each box still gets its own number, so no two labels are the same.
 
+
+---
+
+## Craigslist and Marketplace Posts
+**Added**: 2026-12-26
+**Status**: available
+
+What you can do now: get ready-to-paste Craigslist posts and a Facebook Marketplace listing, with its photos, built from what you have published for sale. This replaces the separate Sale Fairy admin.
+
+### How it works
+1. On **Selling**, press **Posts**.
+2. **Craigslist** shows one post per household & gear item, and one bundle post per plant category. A plant alone in its category gets its own post. Each post has **Copy title** and **Copy body**.
+3. **Facebook Marketplace** shows one listing title and body, and up to 10 photos: photo 1 is a cover of your dearest items, and each of the others shows one category with the item numbers and prices on it. **Download** saves a photo; **Regenerate** draws it again from your current listings.
+4. Every item carries the same number ("#12") in every post and photo, so buyers can say which ones they want. Numbers never change when something sells.
+
+### What to know
+- Only published listings appear. Mark something sold and it drops out the next time you open Posts.
+- Lowering a price shows "Was $50 → now $40" in the posts, and "Was $50" next to the price on the sale site. Raising the price clears it.
+- Post text and photo text are in American English, with metric sizes in feet and inches. Your own screens stay in Irish English.
+- On the sale site, buyers now see two tabs, Plants and Household & gear, whenever you have both. On a phone the tabs sit at the bottom of the screen.
+
 ---
 
 <!-- Entry format:
