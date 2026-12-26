@@ -1,3 +1,9 @@
-ignoredBuiltDependencies:
-  - sharp
-  - unrs-resolver
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+
+# The design system lists react as a dependency rather than a peer, so pnpm
+# gave it its own React. Two Reacts break hooks in Vitest; give it the app's.
+overrides:
+  '@thefairies/design-system>react': $react
+  '@thefairies/design-system>react-dom': $react-dom

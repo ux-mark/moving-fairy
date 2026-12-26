@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { EditPanel, Spinner } from '@thefairies/design-system/components'
+import { Button, EditPanel, Spinner } from '@thefairies/design-system/components'
 
 import { ownerCopy } from '@/lib/copy/owner'
 import type { UserProfile } from '@/types/database'
@@ -101,10 +101,22 @@ export function ShippingDetailsPanel({
       isOpen={open}
       onClose={onClose}
       title={copy.shippingPanelTitle}
-      onSave={handleSave}
-      onCancel={onClose}
-      saveLabel={isSaving ? 'Saving...' : success ? 'Saved' : 'Save'}
-      saveDisabled={isLoading || isSaving || success}
+      // The installed EditPanel's built-in footer cannot disable Save, so the
+      // panel draws its own: Save stays off while loading, saving and saved.
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            onClick={handleSave}
+            disabled={isLoading || isSaving || success}
+          >
+            {isSaving ? 'Saving...' : success ? 'Saved' : 'Save'}
+          </Button>
+        </>
+      }
       {...(triggerRef ? { triggerRef } : {})}
     >
       {isLoading ? (
