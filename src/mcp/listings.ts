@@ -172,6 +172,32 @@ export async function getListingsForUserWithItem(userProfileId: string): Promise
   return (data ?? []) as OwnerListing[]
 }
 
+export type PostListing = Listing & {
+  item_assessment: Pick<
+    ItemAssessment,
+    'id' | 'item_name' | 'images' | 'image_url' | 'category' | 'care' | 'biosecurity_category'
+  > | null
+}
+
+/**
+ * The owner's published listings, for Craigslist and Marketplace posts.
+ * Drafts, reserved and sold listings are left out, so a sold item drops out
+ * of every post the next time it is built.
+ */
+export async function getListingsForPosts(userProfileId: string): Promise<PostListing[]> {
+  const supabase = getAdminClient()
+  const { data, error } = await supabase
+    .from('listing')
+    .select(
+      '*, item_assessment:item_assessment_id (id, item_name, images, image_url, category, care, biosecurity_category)',
+    )
+    .eq('user_profile_id', userProfileId)
+    .eq('listing_status', ListingStatus.PUBLISHED)
+    .eq('visibility', ListingVisibility.PUBLIC)
+  if (error) throw new Error(error.message)
+  return (data ?? []) as PostListing[]
+}
+
 // ─── Read (public, RLS-gated) ───────────────────────────────────────────────
 
 export type PublicListing = Listing & {
