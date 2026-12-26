@@ -28,7 +28,7 @@ vi.mock('node:child_process', () => ({
   },
 }))
 
-import { buildFollowUpPrompt, runCliAgentLoop, tidyReply } from './claude-cli'
+import { buildFollowUpPrompt, buildToolInstructions, runCliAgentLoop, tidyReply } from './claude-cli'
 
 function fakeController() {
   const chunks: string[] = []
@@ -120,5 +120,15 @@ describe('buildFollowUpPrompt', () => {
 describe('tidyReply', () => {
   it('collapses the blank lines stripped tool calls leave behind', () => {
     expect(tidyReply('  Done.\n\n\n\n\n\nNext?  \n')).toBe('Done.\n\nNext?')
+  })
+})
+
+describe('buildToolInstructions', () => {
+  it('says the tools are called by writing a block, not found by searching', () => {
+    // Without this the model searched its own tools, found none, and said
+    // the card tool was unavailable: no card, nothing saved.
+    const text = buildToolInstructions([])
+    expect(text).toMatch(/NOT in your own tool list/)
+    expect(text).toMatch(/Never say a tool is unavailable/)
   })
 })

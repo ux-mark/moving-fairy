@@ -230,7 +230,10 @@ function buildCliArgs(systemPrompt: string | null, model: string, allowedTools?:
   // model stays in "tool mode" and follows <tool_call> XML instructions.
   // IMPORTANT: blocking too many tools causes the model to ignore our custom
   // tool instructions and output plain text instead of <tool_call> XML.
-  cmd.push('--disallowed-tools', 'Bash', 'Edit', 'Write', 'NotebookEdit')
+  // ToolSearch too: given it, the model went looking for our tools among its
+  // own, found nothing, and reported the card tool "unavailable" instead of
+  // writing the <tool_call> block.
+  cmd.push('--disallowed-tools', 'Bash', 'Edit', 'Write', 'NotebookEdit', 'ToolSearch')
 
   if (allowedTools && allowedTools.length > 0) {
     // Auto-allow specified tools (e.g., Read for image viewing)
@@ -670,6 +673,10 @@ export function buildToolInstructions(tools: ToolDefinition[]): string {
     '\n\n--- TOOL USE INSTRUCTIONS (MANDATORY) ---\n' +
     'CRITICAL: You MUST call tools using <tool_call> XML tags. NEVER output tool ' +
     'data as plain text, markdown tables, or inline descriptions.\n\n' +
+    'The tools below are NOT in your own tool list, and you will not find them by ' +
+    'searching: you call them by writing a <tool_call> block in your reply, and the ' +
+    'app reads it and runs the tool. They are always available this way. Never say a ' +
+    'tool is unavailable; write the <tool_call> block.\n\n' +
     'Format — wrap a JSON object in <tool_call> tags:\n\n' +
     '<tool_call>\n' +
     '{"name": "tool_name", "input": {"param1": "value1"}}\n' +
