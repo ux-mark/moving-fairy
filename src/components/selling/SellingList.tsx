@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { Tag, Plus, ChevronRight } from 'lucide-react'
+import { Tag, Plus, ChevronRight, Megaphone } from 'lucide-react'
 import { Button, EmptyState } from '@thefairies/design-system/components'
 
 import { proxyImageUrl } from '@/lib/storage-url'
@@ -132,6 +132,11 @@ export function SellingList({ listings: initialListings, eligibleCount }: Props)
               {listings.length}
             </span>
           </h1>
+          <div className={styles.headerActions}>
+          <Link href="/selling/posts" className={styles.postsLink}>
+            <Megaphone size={16} aria-hidden="true" />
+            {ownerCopy.posts.openPosts}
+          </Link>
           <Button
             variant="primary"
             size="md"
@@ -144,6 +149,7 @@ export function SellingList({ listings: initialListings, eligibleCount }: Props)
             <Plus size={16} aria-hidden="true" />
             {ownerCopy.selling.newListing}
           </Button>
+          </div>
         </div>
       </header>
 

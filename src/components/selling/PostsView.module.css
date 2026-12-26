@@ -1,0 +1,271 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px 16px 40px;
+  gap: 20px;
+  box-sizing: border-box;
+}
+
+@media (min-width: 1024px) {
+  .root {
+    padding: 24px 24px 48px;
+  }
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-secondary, #374151);
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.back:focus-visible,
+.downloadLink:focus-visible {
+  outline: 2px solid var(--color-primary, #16a34a);
+  outline-offset: 2px;
+}
+
+.heading {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.3;
+}
+
+@media (min-width: 768px) {
+  .heading {
+    font-size: 40px;
+  }
+}
+
+.intro {
+  margin: 0;
+  max-width: 65ch;
+  color: var(--color-text-secondary, #374151);
+  line-height: 1.5;
+}
+
+.notice {
+  padding: 16px;
+  border: 1px solid var(--color-border-default, #e5e7eb);
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-bg-card, #fff);
+}
+
+.noticeHeading {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.tabs {
+  flex-wrap: wrap;
+}
+
+.postList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.post {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--color-border-default, #e5e7eb);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--color-bg-card, #fff);
+}
+
+.postHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.postHeading {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.badge {
+  font-size: 14px;
+  color: var(--color-text-muted, #6b7280);
+}
+
+.copyBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.copyHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.copyLabel {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-secondary, #374151);
+}
+
+.textTitle,
+.textBody {
+  padding: 10px 12px;
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-bg-panel, #f9fafb);
+  border: 1px solid var(--color-border-default, #e5e7eb);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.textTitle {
+  font-weight: 600;
+}
+
+.textBody {
+  white-space: pre-wrap;
+}
+
+.copyStatus {
+  margin: 0;
+  min-height: 0;
+  font-size: 14px;
+  color: var(--color-error, #b91c1c);
+}
+
+.copyStatus:empty {
+  display: none;
+}
+
+.marketplace {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.photosHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.photosHint {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--color-text-muted, #6b7280);
+}
+
+.slots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.slotFrame {
+  position: relative;
+  width: 100%;
+  border-radius: var(--radius-md, 8px);
+  overflow: hidden;
+  background: #f4ede1;
+  border: 1px solid var(--color-border-default, #e5e7eb);
+}
+
+.square {
+  aspect-ratio: 1 / 1;
+}
+
+.landscape {
+  aspect-ratio: 4 / 3;
+}
+
+.slotImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.slotState {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--color-text-secondary, #374151);
+  background: #f4ede1;
+}
+
+.slotCaption {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-secondary, #374151);
+}
+
+.slotActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.downloadLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-md, 8px);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-primary, #16a34a);
+  text-decoration: none;
+}
+
+.downloadLink:hover {
+  text-decoration: underline;
+}
