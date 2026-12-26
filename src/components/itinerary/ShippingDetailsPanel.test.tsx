@@ -65,6 +65,30 @@ describe('ShippingDetailsPanel', () => {
     expect(await screen.findByText('Shipping details saved')).toBeInTheDocument()
   })
 
+  it('keeps Save off while loading and while a save is in flight', async () => {
+    const user = userEvent.setup()
+    let finishLoad: (r: Response) => void = () => {}
+    let finishSave: (r: Response) => void = () => {}
+    fetchMock
+      .mockReturnValueOnce(new Promise<Response>((resolve) => { finishLoad = resolve }))
+      .mockReturnValueOnce(new Promise<Response>((resolve) => { finishSave = resolve }))
+    render(<ShippingDetailsPanel open onClose={() => {}} />)
+
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    finishLoad(jsonResponse({ ok: true, profile: SAVED_PROFILE }))
+    await screen.findByLabelText('Full name')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    const saving = await screen.findByRole('button', { name: 'Saving...' })
+    expect(saving).toBeDisabled()
+    await user.click(saving)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    finishSave(jsonResponse({ ok: true, profile: SAVED_PROFILE }))
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeDisabled()
+  })
+
   it("shows the server's refusal and stays open", async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()

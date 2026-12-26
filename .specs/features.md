@@ -282,6 +282,7 @@ What you can do now: From a shipment on your itinerary you download a printable 
 
 ### What to know
 
+- In **Shipping details**, Save cannot be pressed while your details are loading or saving, so a double tap never sends them twice. It reads "Saved" once they are kept.
 - Download PDF replaces the old "Save as PDF" print view.
 - The PDF is black and white throughout, so it prints cleanly on any printer.
 - Items flagged "declare" or higher also show a biosecurity badge in your item lists and panels, with text as well as colour.

@@ -2,6 +2,15 @@ import type { NextConfig } from "next";
 
 const lanIp = process.env.LAN_IP;
 
+// Next.js refuses its dev resources (scripts, HMR) to any host not listed here,
+// which leaves the page rendered but never hydrated. moving.thefairies.ie is the
+// owner's tunnel to the dev server; LAN_IP is set by start-dev.sh on the Mac.
+// Dev-only: production builds ignore this setting.
+export const allowedDevOrigins = [
+  'moving.thefairies.ie',
+  ...(lanIp ? [lanIp] : []),
+];
+
 const nextConfig: NextConfig = {
   transpilePackages: ['@thefairies/design-system'],
   // pdfkit reads its bundled AFM font metrics from node_modules at runtime;
@@ -11,7 +20,7 @@ const nextConfig: NextConfig = {
   // This repo's agent instructions live in CLAUDE.md, so keep the tree clean.
   agentRules: false,
   experimental: { agentUpgrade: false },
-  ...(lanIp ? { allowedDevOrigins: [lanIp] } : {}),
+  allowedDevOrigins,
   turbopack: {
     root: process.cwd(),
   },
