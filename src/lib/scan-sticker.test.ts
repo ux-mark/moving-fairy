@@ -40,7 +40,7 @@ vi.mock('@/lib/claude-cli', () => ({
 
 vi.mock('@/lib/ai/executor', () => ({
   getExecutorMode: () => 'cli',
-  getAislingModel: () => 'test-model',
+  getAislingCliModel: () => 'test-model',
   createAnthropicClient: vi.fn(),
   withSdk401Retry: vi.fn(),
 }))

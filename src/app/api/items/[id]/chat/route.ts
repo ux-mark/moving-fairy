@@ -15,7 +15,7 @@ import { isCliMode, runCliAgentLoop, tidyReply } from '@/lib/claude-cli'
 import { refreshAnthropicApiKey } from '@/lib/dev-api-key'
 import {
   createAnthropicClient,
-  getAislingModel,
+  getAislingCliModel,
   getApiKey,
   isRetryable401,
 } from '@/lib/ai/executor'
@@ -24,6 +24,7 @@ import {
   type ImageAttachment,
 } from '@/lib/ai/image-attachment'
 import { CHAT_TOOLS, mapChatItemUpdate } from '@/lib/ai/tools'
+import { withModelFallback } from '@/lib/ai/models'
 
 // ─── Route handler ────────────────────────────────────────────────────────────
 
@@ -94,7 +95,7 @@ export async function POST(
       ? allLlmMessages.slice(-MAX_CONTEXT_MESSAGES)
       : allLlmMessages
 
-  const model = getAislingModel()
+  const cliModel = getAislingCliModel()
 
   // Read abort signal so we can cancel in-flight work if the client disconnects
   const { signal } = req
@@ -212,12 +213,12 @@ export async function POST(
       try {
         if (isCliMode()) {
           // CLI path — runCliAgentLoop handles the multi-turn tool-use loop
-          console.log(`[per-item-chat] CLI mode: system prompt length=${systemPrompt.length}, messages=${llmMessages.length}, model=${model}`)
+          console.log(`[per-item-chat] CLI mode: system prompt length=${systemPrompt.length}, messages=${llmMessages.length}, model=${cliModel}`)
           fullAssistantText = await runCliAgentLoop(
             systemPrompt,
             llmMessages,
             CHAT_TOOLS,
-            model,
+            cliModel,
             controller,
             executeTool,
             undefined,
@@ -268,10 +269,10 @@ export async function POST(
 
             let response: Anthropic.Message
             try {
-              response = await client.messages.create(
+              response = await withModelFallback('aisling', client, (model) => client.messages.create(
                 {
                   model,
-                  max_tokens: 4096,
+                  max_tokens: 8192,
                   system: systemPrompt,
                   // Tool input_schema uses a generic JSON Schema object that the SDK
                   // types more narrowly — the cast is unavoidable here.
@@ -280,22 +281,22 @@ export async function POST(
                   messages: currentMessages,
                 },
                 { signal }
-              )
+              ))
             } catch (err) {
               // Retry once on 401 in development (refreshes keychain token)
               if (isRetryable401(err)) {
                 const retryClient = await createAnthropicClient(refreshAnthropicApiKey())
-                response = await retryClient.messages.create(
+                response = await withModelFallback('aisling', retryClient, (model) => retryClient.messages.create(
                   {
                     model,
-                    max_tokens: 4096,
+                    max_tokens: 8192,
                     system: systemPrompt,
                     // eslint-disable-next-line @typescript-eslint/no-explicit-any
                     tools: sdkTools as any,
                     messages: currentMessages,
                   },
                   { signal }
-                )
+                ))
               } else {
                 throw err
               }

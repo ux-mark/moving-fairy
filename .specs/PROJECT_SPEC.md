@@ -23,8 +23,8 @@ The framework is route-configurable: users set their departure country, arrival 
 | Icons | Lucide Icons |
 | Animation | Framer Motion |
 | Font | Source Sans 3 (weights 400/500/600/700, via `next/font/google`) |
-| LLM — Aisling (full assessment) | `claude-sonnet-4-6` (latest claude-sonnet-4; configurable via `MODEL_AISLING` env var) |
-| LLM — Light assessment | `claude-haiku-4-5-20251001` (latest claude-haiku-4-5; configurable via `MODEL_LIGHT_ASSESSMENT` env var) |
+| LLM — Aisling (assessment, item chat, sticker scan) | Newest Sonnet, found at run time (`src/lib/ai/models.ts`); pin an id only with `AISLING_MODEL` |
+| LLM — Light assessment | Newest Haiku, found at run time; pin an id only with `LIGHT_ASSESSMENT_MODEL` |
 | App hosting | Fly.io (EU region — Amsterdam or Frankfurt) |
 | MCP server | Fly.io — separate app, TypeScript |
 | E2E testing | Playwright |

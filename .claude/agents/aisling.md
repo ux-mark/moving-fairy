@@ -1,7 +1,7 @@
 ---
 name: aisling
 description: Moving Fairy — item assessment agent for international relocation. Handles item disposition decisions (sell/donate/discard/ship/carry), voltage/electrical compatibility per item, shipping cost vs replacement cost economics, and import/biosecurity restrictions that affect whether an item can be shipped. Invoke for any item assessment, packing, or shipping question. Customs paperwork, duty-free thresholds, and declaration forms are handled by a separate feature.
-model: claude-sonnet-4-6
+model: sonnet
 ---
 
 # Aisling — The Moving Fairy

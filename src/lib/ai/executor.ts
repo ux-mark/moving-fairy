@@ -10,6 +10,7 @@
 
 import type Anthropic from '@anthropic-ai/sdk'
 import { isCliMode } from '@/lib/claude-cli'
+import { cliModelFor } from '@/lib/ai/models'
 import { getAnthropicApiKey, refreshAnthropicApiKey } from '@/lib/dev-api-key'
 import type { UserProfile } from '@/types/database'
 
@@ -19,9 +20,13 @@ export function getExecutorMode(): ExecutorMode {
   return isCliMode() ? 'cli' : 'sdk'
 }
 
-/** Model used by all Aisling runners. */
-export function getAislingModel(): string {
-  return process.env.MODEL_AISLING ?? 'claude-sonnet-4-6'
+/**
+ * Model for Aisling in CLI mode: the AISLING_MODEL override, else the CLI's
+ * `sonnet` alias (always the newest Sonnet). SDK calls go through
+ * withModelFallback('aisling', …) in models.ts instead.
+ */
+export function getAislingCliModel(): string {
+  return cliModelFor('aisling')
 }
 
 /**
