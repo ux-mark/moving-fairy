@@ -312,6 +312,25 @@ What you can do now: get ready-to-paste Craigslist posts and a Facebook Marketpl
 
 ---
 
+## Aisling Keeps Items Up to Date
+**Added**: 2026-12-26
+**Status**: available
+
+What you can do now: in an item's chat, tell Aisling what the item really is or what to change, and she saves it: the name, the description, the verdict, the costs, the category or the biosecurity flag. When you change a verdict or a name yourself, she rewrites the advice behind it to fit.
+
+### How it works
+1. Open an item and chat with Aisling. Say what it is ("It's a German mandoline slicer, not a dispenser") or what to change ("Put it down for $300").
+2. Aisling takes your word over the photo and the first guess, saves the change, and tells you what she saved. If something could not be saved, she says so.
+3. Change a verdict or a name yourself, on the item or the itinerary, and leave the advice as it is: within a minute or so Aisling rewrites the advice and costs to fit your decision. Your verdict, name, description, category and biosecurity flag stay exactly as you set them.
+
+### What to know
+- Saving is Aisling's job in the chat; there is no button to press.
+- Aisling now writes a description only when it adds something the name does not, such as a quantity, what is in a set, or a material that matters for biosecurity. Descriptions you wrote stay as they are.
+- If you change the item again while she is rewriting, your change wins and hers is dropped.
+- Aisling always uses the newest Claude Sonnet model, and the quick first pass on uploads the newest Haiku, with no update needed when a new one comes out.
+
+---
+
 <!-- Entry format:
 
 ## Feature Name
