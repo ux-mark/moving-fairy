@@ -29,6 +29,12 @@ export const buyerCopy = {
     fair: 'Fair',
   } as const,
 
+  // Plants / Household & gear tabs
+  domainNavLabel: 'Browse collections',
+  domainShort: { plants: 'Plants', household: 'Household' },
+  domainLong: { plants: 'Plants', household: 'Household & gear' },
+  domainAll: { plants: 'All plants', household: 'All items' },
+
   // Detail page
   unavailableLabel: 'No longer available',
   detailsHeading: 'Details',

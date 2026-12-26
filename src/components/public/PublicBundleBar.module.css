@@ -128,3 +128,12 @@
 .cta:hover {
   filter: brightness(1.08);
 }
+
+/* With the Plants / Household tabs docked at the bottom of a phone screen,
+   the bundle bar rides just above them. */
+@media (max-width: 767px) {
+  .barAboveDock {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0));
+    padding-bottom: 12px;
+  }
+}

@@ -2,9 +2,12 @@
 
 import { useCallback, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { Package, Sprout } from 'lucide-react'
 import { buyerCopy } from '@/lib/copy/buyer'
 import type { DiscountTier } from '@/lib/discount'
 import type { PublicListing } from '@/mcp/listings'
+import { activeDomain, countByDomain, listingDomain, SALE_DOMAINS, type SaleDomain } from '@/lib/sale-domain'
+import { cn } from '@/lib/utils'
 import { PublicBundleBar } from './PublicBundleBar'
 import { PublicListingCard } from './PublicListingCard'
 import { PublicListingPanel } from './PublicListingPanel'
@@ -47,6 +50,11 @@ function categoryToSlug(label: string): string {
  * The `?category=<slug>` query is orthogonal to `?item=`: changing the
  * category preserves an open panel, and closing the panel preserves the
  * active category filter.
+ *
+ * When there are both plants and household & gear listings, two tabs
+ * (`?domain=plants|household`) split the collection as Sale Fairy did, and
+ * the category chips belong to the open tab. On a phone the tabs dock at the
+ * bottom of the screen; wider, they sit above the chips.
  */
 export function PublicCollection({ listings, discountTiers, contactEmail }: Props) {
   const router = useRouter()
@@ -58,12 +66,19 @@ export function PublicCollection({ listings, discountTiers, contactEmail }: Prop
     return map
   }, [listings])
 
-  // Distinct categories present in the loaded listings, with their counts.
+  const domainCounts = useMemo(() => countByDomain(listings), [listings])
+  const domain = activeDomain(searchParams.get('domain'), domainCounts)
+  const domainListings = useMemo(
+    () => (domain ? listings.filter((l) => listingDomain(l) === domain) : listings),
+    [listings, domain],
+  )
+
+  // Distinct categories present in the open tab's listings, with their counts.
   // Categories with zero listings would never appear here, so the chip rail
   // can't show a dead-end filter.
   const categories = useMemo(() => {
     const counts = new Map<string, number>()
-    for (const l of listings) {
+    for (const l of domainListings) {
       const c = l.item_assessment?.category
       if (!c) continue
       counts.set(c, (counts.get(c) ?? 0) + 1)
@@ -71,7 +86,7 @@ export function PublicCollection({ listings, discountTiers, contactEmail }: Prop
     return Array.from(counts.entries())
       .map(([label, count]) => ({ label, slug: categoryToSlug(label), count }))
       .sort((a, b) => a.label.localeCompare(b.label))
-  }, [listings])
+  }, [domainListings])
 
   // Resolve the URL `?category=<slug>` back to a label by matching against the
   // current categories. Unknown slugs are treated as "no filter" (silently).
@@ -117,10 +132,22 @@ export function PublicCollection({ listings, discountTiers, contactEmail }: Prop
     [router, searchParams],
   )
 
+  // Switching tab starts from that tab's "All": a chip from the other half
+  // would filter to nothing.
+  const handleSelectDomain = useCallback(
+    (next: SaleDomain) => {
+      const params = new URLSearchParams(searchParams.toString())
+      params.set('domain', next)
+      params.delete('category')
+      router.push(`?${params.toString()}`, { scroll: false })
+    },
+    [router, searchParams],
+  )
+
   const filteredListings = useMemo(() => {
-    if (!activeCategory) return listings
-    return listings.filter((l) => l.item_assessment?.category === activeCategory)
-  }, [listings, activeCategory])
+    if (!activeCategory) return domainListings
+    return domainListings.filter((l) => l.item_assessment?.category === activeCategory)
+  }, [domainListings, activeCategory])
 
   const activeListing = selectedSlug ? bySlug.get(selectedSlug) ?? null : null
   const showChipRail = categories.length > 0
@@ -128,6 +155,31 @@ export function PublicCollection({ listings, discountTiers, contactEmail }: Prop
 
   return (
     <>
+      {domain ? (
+        <div className={styles.dockWrap}>
+          <nav className={styles.dock} aria-label={buyerCopy.domainNavLabel}>
+            {SALE_DOMAINS.map((d) => {
+              const isActive = domain === d
+              const Icon = d === 'plants' ? Sprout : Package
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  className={cn(styles.dockTab, isActive && styles.dockTabActive)}
+                  onClick={() => handleSelectDomain(d)}
+                  aria-pressed={isActive}
+                >
+                  <Icon size={20} aria-hidden className={styles.dockIcon} />
+                  <span className={styles.dockLabelShort}>{buyerCopy.domainShort[d]}</span>
+                  <span className={styles.dockLabelLong}>{buyerCopy.domainLong[d]}</span>
+                  <span className={styles.chipCount}>{domainCounts[d]}</span>
+                </button>
+              )
+            })}
+          </nav>
+        </div>
+      ) : null}
+
       {showChipRail ? (
         <nav className={styles.chipRail} aria-label="Filter by category">
           <div className={styles.chipRailInner}>
@@ -141,8 +193,8 @@ export function PublicCollection({ listings, discountTiers, contactEmail }: Prop
               onClick={() => handleSelectCategory(null)}
               aria-pressed={activeCategory === null}
             >
-              All
-              <span className={styles.chipCount}>{listings.length}</span>
+              {domain ? buyerCopy.domainAll[domain] : 'All'}
+              <span className={styles.chipCount}>{domainListings.length}</span>
             </button>
             {categories.map((c) => {
               const isActive = activeCategory === c.label
@@ -187,6 +239,8 @@ export function PublicCollection({ listings, discountTiers, contactEmail }: Prop
         </section>
       )}
 
+      {domain ? <div className={styles.dockSpacer} aria-hidden /> : null}
+
       <PublicListingPanel
         listing={activeListing}
         discountTiers={discountTiers}
@@ -195,6 +249,7 @@ export function PublicCollection({ listings, discountTiers, contactEmail }: Prop
       />
 
       <PublicBundleBar
+        aboveDock={domain !== null}
         listings={listings}
         discountTiers={discountTiers}
         contactEmail={contactEmail}
