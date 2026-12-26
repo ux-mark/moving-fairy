@@ -79,6 +79,8 @@ export const ownerCopy = {
       good: 'Good',
       fair: 'Fair',
     },
+    priceDropHint: (was: string) =>
+      `Lowered from ${was}. Buyers and your posts show "Was ${was}" beside the price; raising the price clears it.`,
     savedToast: 'Listing saved.',
     soldToast: 'Marked as sold.',
     uploadFailed: 'Photo upload failed. Try again.',

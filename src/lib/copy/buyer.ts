@@ -20,6 +20,7 @@ export const buyerCopy = {
   photoCountSingular: '1 photo',
   photoCountPluralSuffix: 'photos',
   soldRibbon: 'Sold',
+  wasPrice: 'Was',
   reservedBadge: 'Reserved',
   conditionLabels: {
     excellent: 'Excellent',

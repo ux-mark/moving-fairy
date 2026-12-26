@@ -1,13 +1,14 @@
 'use client'
 
 import { ListingStatus } from '@/lib/constants'
-import { buyerCopy, formatPrice } from '@/lib/copy/buyer'
+import { buyerCopy } from '@/lib/copy/buyer'
 import type { DiscountTier } from '@/lib/discount'
 import type { PublicListing } from '@/mcp/listings'
 import { PlantCareGrid } from './PlantCareIcons'
 import { PublicAddToBundleButton } from './PublicAddToBundleButton'
 import { PublicConditionBadge } from './PublicConditionBadge'
 import { PublicInquireSingleButton } from './PublicInquireSingleButton'
+import { PublicPrice } from './PublicPrice'
 import { PublicMultiImageCarousel } from './PublicMultiImageCarousel'
 import styles from './PublicListingDetail.module.css'
 
@@ -71,9 +72,12 @@ export function PublicListingDetail({
 
         <div className={styles.priceRow}>
           {!sold ? (
-            <span className={styles.price}>
-              {formatPrice(listing.asking_price, listing.currency)}
-            </span>
+            <PublicPrice
+              className={styles.price}
+              price={listing.asking_price}
+              previousPrice={listing.previous_price}
+              currency={listing.currency}
+            />
           ) : (
             <span className={styles.unavailable}>{buyerCopy.unavailableLabel}</span>
           )}

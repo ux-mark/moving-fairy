@@ -2,11 +2,12 @@
 
 import { Check, Image as ImageIcon } from 'lucide-react'
 import { ListingStatus } from '@/lib/constants'
-import { buyerCopy, formatPrice } from '@/lib/copy/buyer'
+import { buyerCopy } from '@/lib/copy/buyer'
 import { proxyImageUrl } from '@/lib/storage-url'
 import { cn } from '@/lib/utils'
 import type { PublicListing } from '@/mcp/listings'
 import { PlantCareGrid } from './PlantCareIcons'
+import { PublicPrice } from './PublicPrice'
 import { PublicConditionBadge } from './PublicConditionBadge'
 import { usePublicBundle } from './usePublicBundle'
 import styles from './PublicListingCard.module.css'
@@ -102,7 +103,12 @@ export function PublicListingCard({ listing, onOpen }: Props) {
         <div className={styles.titleRow}>
           <h3 className={styles.title}>{name}</h3>
           {!sold ? (
-            <span className={styles.price}>{formatPrice(listing.asking_price, listing.currency)}</span>
+            <PublicPrice
+              className={styles.price}
+              price={listing.asking_price}
+              previousPrice={listing.previous_price}
+              currency={listing.currency}
+            />
           ) : null}
         </div>
         {listing.item_assessment?.care ? (

@@ -17,6 +17,7 @@ import { Button, ConfirmDialog } from '@thefairies/design-system/components'
 
 import { CategoryPicker } from '@/components/shared/CategoryPicker'
 import { Field } from '@/components/shared/Field'
+import { shownPreviousPrice } from '@/lib/price-drop'
 import { PlantCareEditor } from '@/components/shared/PlantCareEditor'
 import { proxyImageUrl } from '@/lib/storage-url'
 import {
@@ -59,6 +60,18 @@ function publicListingUrl(slug: string): string {
   return `https://sale.thefairies.ie/${slug}`
 }
 
+function formatOwnerPrice(amount: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
+    }).format(amount)
+  } catch {
+    return `${currency} ${amount}`
+  }
+}
+
 export function ListingEditor({ listing, item }: Props) {
   const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -81,6 +94,11 @@ export function ListingEditor({ listing, item }: Props) {
   const [included, setIncluded] = useState(listing.included ?? '')
   const [details, setDetails] = useState(listing.details ?? '')
   const [status, setStatus] = useState(listing.listing_status)
+  // The saved drop, if any: shown under the price so the owner knows buyers see it.
+  const priceDrop = shownPreviousPrice(
+    listing.asking_price === null ? null : Number(listing.asking_price),
+    listing.previous_price === null ? null : Number(listing.previous_price),
+  )
   const [images, setImages] = useState<string[]>(
     item.images && item.images.length > 0
       ? item.images
@@ -383,6 +401,11 @@ export function ListingEditor({ listing, item }: Props) {
             label={ownerCopy.selling.fields.price}
             htmlFor="listing-price"
             className={styles.flex2}
+            hint={
+              priceDrop !== null
+                ? ownerCopy.selling.priceDropHint(formatOwnerPrice(priceDrop, listing.currency))
+                : undefined
+            }
           >
             <input
               id="listing-price"
