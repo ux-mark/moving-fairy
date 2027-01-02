@@ -345,6 +345,8 @@ What you can do now: run Moving Fairy's live copy here, as a deployed area besid
 
 ### What to know
 - The live copy needs its own `.env`, pointing at the live database.
+- After every promotion Code Fairy asks the live copy's `/api/health`, which answers 200 only when the server can reach its database (503 when it cannot), so a missing `.env` or a paused Supabase project shows as a failed check rather than a green one. It is public and says only ok or not.
+- A promotion runs no migrations. The live copy shares its database with dev, and each migration is applied there by the work item that writes it, before it ships.
 - The start script stops nothing but itself. `scripts/serve.sh`, the by-hand switch between dev and production, now frees only its own port (`PORT`, 3001 if unset), where it used to stop every Next.js server in the container.
 
 ---
