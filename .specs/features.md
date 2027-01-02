@@ -332,6 +332,23 @@ What you can do now: in an item's chat, tell Aisling what the item really is or 
 
 ---
 
+## Live Copy on This Machine
+**Added**: 2027-01-02
+**Status**: available
+
+What you can do now: run Moving Fairy's live copy here, as a deployed area beside the one you develop in, with no cloud host and no Claude API bill. moving.thefairies.ie and sale.thefairies.ie reach it through your tunnel.
+
+### How it works
+1. In Code Fairy, make a new place on this machine for moving-fairy, with `scripts/start-live.sh` as its start script, the port your tunnel points at, and the database file left blank.
+2. The start script builds the production version and serves it on that port. It builds again on every start, so after a promotion the live copy serves what was promoted.
+3. Aisling runs on the Claude login already in this machine, so no API key is needed.
+
+### What to know
+- The live copy needs its own `.env`, pointing at the live database.
+- The start script stops nothing but itself. `scripts/serve.sh`, the by-hand switch between dev and production, now frees only its own port (`PORT`, 3001 if unset), where it used to stop every Next.js server in the container.
+
+---
+
 <!-- Entry format:
 
 ## Feature Name

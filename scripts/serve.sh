@@ -1,23 +1,24 @@
 #!/usr/bin/env bash
-# Switch the app on port 3001 between dev and prod.
+# Switch the app on one port between dev and prod, by hand.
 #
 #   ./scripts/serve.sh dev    → Next.js dev server (hot reload; slower, for editing)
 #   ./scripts/serve.sh prod   → production build + server (fast; no hot reload)
 #
-# The Cloudflare tunnel points at container port 3001, so either mode is served
-# at moving.thefairies.ie. Runs in the foreground — Ctrl-C stops the server,
-# then run the other mode to switch.
+# The port is $PORT, or 3001 when it is not set. Runs in the foreground:
+# Ctrl-C stops the server, then run the other mode to switch.
+#
+# It stops only what holds its own port, never other Next.js servers: this
+# container also runs dev, work-item previews and the live area.
+# The live deployed area starts with scripts/start-live.sh, not this.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MODE="${1:-prod}"
-PORT=3001
+PORT="${PORT:-3001}"
 
 echo "→ Stopping whatever is on port ${PORT}…"
-# Kill the port holder AND the detached next-server child (next start spawns a
-# child that survives if you only kill the parent — that orphans the port).
-lsof -ti :"${PORT}" 2>/dev/null | xargs -r kill -9 2>/dev/null || true
-pkill -9 -f "next-server" 2>/dev/null || true
-pkill -9 -f "next (dev|start).*--port ${PORT}" 2>/dev/null || true
+# fuser, not lsof: lsof can't see `next start`'s renamed next-server child,
+# which is the process that actually holds the port.
+fuser -k "${PORT}/tcp" >/dev/null 2>&1 || true
 sleep 2
 
 case "${MODE}" in
