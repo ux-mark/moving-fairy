@@ -340,13 +340,14 @@ What you can do now: run Moving Fairy's live copy here, as a deployed area besid
 
 ### How it works
 1. In Code Fairy, make a new place on this machine for moving-fairy, with `scripts/start-live.sh` as its start script, the port your tunnel points at, and the database file left blank.
-2. The start script builds the production version and serves it on that port. It builds again on every start, so after a promotion the live copy serves what was promoted.
+2. Pressing Promote on the live copy builds the production version (its install step), then restarts it. The start script only serves the last build, so restarting the machine never changes what the live copy runs.
 3. Aisling runs on the Claude login already in this machine, so no API key is needed.
 
 ### What to know
 - The live copy needs its own `.env`, pointing at the live database.
 - After every promotion Code Fairy asks the live copy's `/api/health`, which answers 200 only when the server can reach its database (503 when it cannot), so a missing `.env` or a paused Supabase project shows as a failed check rather than a green one. It is public and says only ok or not.
-- A promotion runs no migrations. The live copy shares its database with dev, and each migration is applied there by the work item that writes it, before it ships.
+- A promotion runs no migrations. A migration is applied to the live database by hand, backed up first, and only with your yes.
+- While a promotion builds, the live copy can show errors for a minute or two, until the restart at its end.
 - The start script stops nothing but itself. `scripts/serve.sh`, the by-hand switch between dev and production, now frees only its own port (`PORT`, 3001 if unset), where it used to stop every Next.js server in the container.
 
 ---

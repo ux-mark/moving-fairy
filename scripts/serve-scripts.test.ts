@@ -5,9 +5,10 @@
 // two promises that keep them from harming those: start-live.sh needs the port
 // Code Fairy gives it, and serve.sh frees only its own port.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 const here = __dirname
@@ -69,6 +70,48 @@ describe('start-live.sh', () => {
     const text = readFileSync(startLive, 'utf8')
     expect(text).toContain('export FORCE_CLI=true')
     expect(text).toContain('next start --hostname 0.0.0.0 --port "${PORT}"')
+  })
+
+  // Starting is not deploying: a container restart must serve what the last
+  // promotion built, so the build lives in the promotion's install step.
+  it('never builds', () => {
+    const code = readFileSync(startLive, 'utf8')
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('#'))
+      .join('\n')
+    expect(code).not.toMatch(/next build|npm (ci|install)|pnpm (i|install)\b/)
+  })
+
+  it('refuses to start when there is no build, and says a promotion makes one', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'start-live-'))
+    try {
+      mkdirSync(join(dir, 'scripts'))
+      copyFileSync(startLive, join(dir, 'scripts', 'start-live.sh'))
+      const run = spawnSync('bash', [join(dir, 'scripts', 'start-live.sh')], {
+        env: { ...process.env, PORT: '3999' },
+        encoding: 'utf8',
+      })
+      expect(run.status).toBe(1)
+      expect(run.stderr).toContain('no production build')
+      expect(run.stderr).toContain('Promote')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('.fairy-release.json, the live area', () => {
+  const release = JSON.parse(readFileSync(resolve(here, '..', '.fairy-release.json'), 'utf8'))
+  const live = release.deployed_areas.find((a: { name: string }) => a.name === 'live')
+
+  it('builds in the install step, from the committed lockfile', () => {
+    expect(live.steps.install.command).toBe('npm ci && npx next build')
+  })
+
+  it('runs no migration on promotion, and says they are applied by hand', () => {
+    expect(live.steps.migrate.command).toBeUndefined()
+    expect(live.steps.migrate.not_applicable).toMatch(/by hand/)
+    expect(live.steps.migrate.not_applicable).not.toMatch(/REPLACE ME/)
   })
 })
 

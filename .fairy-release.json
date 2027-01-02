@@ -6,10 +6,10 @@
       "source": "dev",
       "steps": {
         "install": {
-          "command": "npm install"
+          "command": "npm ci && npx next build"
         },
         "migrate": {
-          "not_applicable": "The live area shares its Supabase project with dev: both checkouts' .env name the same one. A migration in supabase/migrations is applied to that database by the work item that writes it (supabase db push, or its SQL run with the tracking row inserted), before the work item ships, so by the time a promotion reaches this area its schema is already in place. The app does not apply migrations when it starts, and the Supabase CLI is not installed here."
+          "not_applicable": "Migrations in supabase/migrations are applied to the live Supabase by hand, backed up first, and only with the owner's yes. A promotion never runs them, and the app does not apply them when it starts."
         },
         "restart": {
           "command": "curl -fsS -X POST http://localhost:3000/api/repos/moving-fairy-live/restart-dev-server -o /dev/null && curl -fsS --retry 60 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:3002/"
