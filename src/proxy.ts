@@ -23,6 +23,8 @@ const PUBLIC_PATHS = [
   '/auth/signup',
   '/auth/callback',
   '/auth/verify',
+  // Health check: says only ok or not, for the live area's check step
+  '/api/health',
   // Image proxy has its own SSRF protection — no auth needed
   '/api/img',
   // Public enquiry POST endpoint — buyers have no auth

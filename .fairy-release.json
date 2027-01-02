@@ -9,16 +9,13 @@
           "command": "npm install"
         },
         "migrate": {
-          "not_applicable": "REPLACE ME: supabase/migrations holds migrations and nothing in the checkout runs them. If the app applies them when it starts, say so here. If they are applied some other way, give that command instead.",
-          "suggested": "Code Fairy's best guess, and it is not sure. What it read: supabase/migrations/ holds 27 files; nothing in the checkout runs them \u2014 no migrate script in package.json and no alembic.ini \u2014 so Code Fairy cannot tell whether the app applies them when it starts or somebody applies them with another tool. Accept it by deleting this line, or change the answer above."
+          "not_applicable": "The live area shares its Supabase project with dev: both checkouts' .env name the same one. A migration in supabase/migrations is applied to that database by the work item that writes it (supabase db push, or its SQL run with the tracking row inserted), before the work item ships, so by the time a promotion reaches this area its schema is already in place. The app does not apply migrations when it starts, and the Supabase CLI is not installed here."
         },
         "restart": {
-          "command": "curl -fsS -X POST http://localhost:3000/api/repos/moving-fairy-live/restart-dev-server -o /dev/null && curl -fsS --retry 60 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:3002/",
-          "suggested": "Code Fairy suggested this; nobody has accepted it yet. What it read: Code Fairy supervises this area, so http://localhost:3000/api/repos/moving-fairy-live/restart-dev-server is the restart that stops the old process, reuses the declared port and returns \u2014 the same route the Restart button uses; and port 3002 is what it comes back on, so the second half waits for it \u2014 up to 120s, because the build is cold on every promotion and `--retry-all-errors` is what makes curl wait through it rather than fail on the first refusal or reset. Accept it by deleting this line, or change the answer above."
+          "command": "curl -fsS -X POST http://localhost:3000/api/repos/moving-fairy-live/restart-dev-server -o /dev/null && curl -fsS --retry 60 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:3002/"
         },
         "check": {
-          "command": "curl -fsS http://localhost:3002/ > /dev/null",
-          "suggested": "Code Fairy's best guess, and it is not sure. What it read: no health route in the checkout \u2014 looked for /healthz, /api/health, /health, /_health, /api/healthz in its own source files; so this asks port 3002 for its front page instead, which proves something answered there and not that the app is well. Accept it by deleting this line, or change the answer above."
+          "command": "curl -fsS --max-time 30 http://localhost:3002/api/health > /dev/null"
         }
       }
     }
